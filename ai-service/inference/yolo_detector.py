@@ -309,6 +309,20 @@ def _disease_to_condition_type(name: str) -> str:
     return n.replace(" ", "_")
 
 
+def _normalize_disease_for_caries_only(name: str) -> Optional[str]:
+    """
+    When tuning caries performance, optionally restrict conditions to caries-like labels only.
+    Returns normalized label or None if it should be dropped.
+    """
+    n = name.strip().lower()
+    if n == "caries":
+        return "Caries"
+    if n == "deep caries":
+        # Treat as caries for phase-1 tuning; we can split later.
+        return "Caries"
+    return None
+
+
 class DentalYoloEnsemble:
     """
     Loads three YOLOv8 detectors and merges their predictions into a single list
@@ -341,11 +355,13 @@ class DentalYoloEnsemble:
         imgsz: int = 640,
         conf_quad: float = 0.25,
         conf_enum: float = 0.25,
-        conf_dis: float = 0.10,
+        # High-precision default for disease predictions (tune via env by passing different value from run_real_inference)
+        conf_dis: float = 0.50,
         iou_match: float = 0.10,
         max_center_dist_px: float = 150.0,
     ) -> dict[str, Any]:
         start_time = time.time()
+        disease_mode = os.getenv("DISEASE_MODE", "all").strip().lower()
 
         img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
         width, height = img.size
@@ -435,6 +451,17 @@ class DentalYoloEnsemble:
                     if float(dist[k2]) <= max_center_dist_px:
                         dis_name = str(self.dis.names[int(d_cls[k2].item())])
                         dis_score = float(d_conf[k2].item())
+
+            # Enforce high-precision threshold on matched disease (even after matching)
+            if dis_score is not None and dis_score < conf_dis:
+                dis_name = None
+                dis_score = None
+
+            # Optional caries-only mode while tuning
+            if dis_name is not None and disease_mode == "caries_only":
+                dis_name = _normalize_disease_for_caries_only(dis_name)
+                if dis_name is None:
+                    dis_score = None
 
             # Box conversion to API format (x,y,w,h) from tooth box
             x1, y1, x2, y2 = [float(v) for v in E[i].tolist()]

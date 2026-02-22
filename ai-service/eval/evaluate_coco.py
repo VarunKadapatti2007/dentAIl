@@ -152,6 +152,12 @@ def main():
     ap.add_argument("--conf", type=float, default=0.25)
     ap.add_argument("--iou", type=float, default=0.5)
     ap.add_argument("--limit", type=int, default=0, help="Optional limit on number of images (0 = all).")
+    ap.add_argument(
+        "--focus",
+        type=str,
+        default="",
+        help="Optional class name to report focused precision/recall for (e.g. 'Caries').",
+    )
     args = ap.parse_args()
 
     coco_json = Path(args.coco_json)
@@ -188,6 +194,11 @@ def main():
     confusion: Dict[str, Counter] = defaultdict(Counter)
     ious: List[float] = []
 
+    # Per-class detection accounting (matched-by-IoU classification view).
+    per_tp: Counter = Counter()
+    per_fp: Counter = Counter()
+    per_fn: Counter = Counter()
+
     for fname in fnames:
         img_path = images_dir / fname
         gt = gt_by_fname[fname]
@@ -196,6 +207,10 @@ def main():
         matches, unmatched_gt, unmatched_pred = greedy_match(gt, pred, iou_thresh=args.iou)
         fn += len(unmatched_gt)
         fp += len(unmatched_pred)
+        for g in unmatched_gt:
+            per_fn[g.label] += 1
+        for p in unmatched_pred:
+            per_fp[p.label] += 1
 
         for g, p, iou_val in matches:
             ious.append(iou_val)
@@ -203,10 +218,13 @@ def main():
             if g.label == p.label:
                 tp += 1
                 label_correct += 1
+                per_tp[g.label] += 1
             else:
                 # correct localization but wrong class counts as FP+FN from classification perspective
                 fp += 1
                 fn += 1
+                per_fp[p.label] += 1
+                per_fn[g.label] += 1
             confusion[g.label][p.label] += 1
 
     precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0
@@ -228,6 +246,28 @@ def main():
         top = ctr.most_common(5)
         total = sum(ctr.values())
         print(f"GT {gt_label} (n={total}): {top}")
+
+    # Per-class report
+    all_labels = sorted(set(list(per_tp.keys()) + list(per_fp.keys()) + list(per_fn.keys())))
+    if all_labels:
+        print("\n=== Per-class precision/recall ===")
+        for lbl in all_labels:
+            _tp = per_tp[lbl]
+            _fp = per_fp[lbl]
+            _fn = per_fn[lbl]
+            p = _tp / (_tp + _fp) if (_tp + _fp) else 0.0
+            r = _tp / (_tp + _fn) if (_tp + _fn) else 0.0
+            print(f"{lbl:>20s}  TP={_tp:5d} FP={_fp:5d} FN={_fn:5d}  P={p:.3f} R={r:.3f}")
+
+    if args.focus:
+        lbl = args.focus
+        _tp = per_tp[lbl]
+        _fp = per_fp[lbl]
+        _fn = per_fn[lbl]
+        p = _tp / (_tp + _fp) if (_tp + _fp) else 0.0
+        r = _tp / (_tp + _fn) if (_tp + _fn) else 0.0
+        print("\n=== Focus ===")
+        print(f"{lbl}: TP={_tp} FP={_fp} FN={_fn}  precision={p:.4f} recall={r:.4f}")
 
 
 if __name__ == "__main__":
