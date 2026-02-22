@@ -7,7 +7,7 @@ import os
 from dotenv import load_dotenv
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from inference.yolo_detector import run_mock_inference
+from inference.yolo_detector import run_mock_inference, run_real_inference
 
 load_dotenv()
 
@@ -73,11 +73,12 @@ async def infer(image: UploadFile = File(...)):
     if USE_MOCK:
         result = run_mock_inference(image_bytes)
     else:
-        # Real model inference would go here
-        raise HTTPException(
-            status_code=501,
-            detail="Real model inference not yet implemented. Set USE_MOCK=true.",
-        )
+        try:
+            result = run_real_inference(image_bytes, MODEL_PATH)
+        except FileNotFoundError as e:
+            raise HTTPException(status_code=500, detail=str(e))
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Inference failed: {e}")
 
     return result
 

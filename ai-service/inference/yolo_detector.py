@@ -7,9 +7,20 @@ based on image dimensions. Switch USE_MOCK=false when a trained model is ready.
 import time
 import random
 import uuid
-from typing import Any
+from typing import Any, Optional
 from PIL import Image
 import io
+import os
+
+import numpy as np
+
+try:
+    # Heavy import; only required when USE_MOCK=false
+    from ultralytics import YOLO  # type: ignore
+    import torch
+except Exception:  # pragma: no cover
+    YOLO = None  # type: ignore
+    torch = None  # type: ignore
 
 # Universal numbering to FDI mapping
 UNIVERSAL_TO_FDI = {
@@ -18,6 +29,8 @@ UNIVERSAL_TO_FDI = {
     17: "38", 18: "37", 19: "36", 20: "35", 21: "34", 22: "33", 23: "32", 24: "31",
     25: "41", 26: "42", 27: "43", 28: "44", 29: "45", 30: "46", 31: "47", 32: "48",
 }
+
+FDI_TO_UNIVERSAL = {v: k for k, v in UNIVERSAL_TO_FDI.items()}
 
 CONDITION_TYPES = ["root_canal", "crown", "filling", "caries", "implant", "lesion"]
 
@@ -256,3 +269,281 @@ def run_mock_inference(image_bytes: bytes) -> dict[str, Any]:
             "overall_concern_level": overall_concern,
         },
     }
+
+
+def _box_iou_xyxy(a: "torch.Tensor", b: "torch.Tensor") -> "torch.Tensor":
+    if a.numel() == 0 or b.numel() == 0:
+        return torch.zeros((a.shape[0], b.shape[0]), dtype=torch.float32)
+    area_a = (a[:, 2] - a[:, 0]).clamp(0) * (a[:, 3] - a[:, 1]).clamp(0)
+    area_b = (b[:, 2] - b[:, 0]).clamp(0) * (b[:, 3] - b[:, 1]).clamp(0)
+    lt = torch.max(a[:, None, :2], b[None, :, :2])
+    rb = torch.min(a[:, None, 2:], b[None, :, 2:])
+    wh = (rb - lt).clamp(min=0)
+    inter = wh[:, :, 0] * wh[:, :, 1]
+    union = area_a[:, None] + area_b[None, :] - inter
+    return inter / (union + 1e-9)
+
+
+def _centers_xyxy(xyxy: "torch.Tensor") -> "torch.Tensor":
+    return torch.stack([(xyxy[:, 0] + xyxy[:, 2]) / 2, (xyxy[:, 1] + xyxy[:, 3]) / 2], dim=1)
+
+
+def _severity_from_conf(conf: float) -> str:
+    if conf >= 0.75:
+        return "severe"
+    if conf >= 0.50:
+        return "moderate"
+    return "mild"
+
+
+def _disease_to_condition_type(name: str) -> str:
+    n = name.strip().lower()
+    if n == "caries":
+        return "caries"
+    if n == "deep caries":
+        return "deep_caries"
+    if n == "periapical lesion":
+        return "periapical_lesion"
+    if n == "impacted":
+        return "impacted"
+    return n.replace(" ", "_")
+
+
+class DentalYoloEnsemble:
+    """
+    Loads three YOLOv8 detectors and merges their predictions into a single list
+    of tooth annotations compatible with the server's expected schema.
+    """
+
+    def __init__(
+        self,
+        quadrant_path: str,
+        enumeration_path: str,
+        disease_path: str,
+        device: Optional[str] = None,
+    ):
+        if YOLO is None or torch is None:
+            raise RuntimeError(
+                "ultralytics/torch not available. Install ai-service requirements and ensure torch is installed."
+            )
+
+        self.quad = YOLO(quadrant_path)
+        self.enum = YOLO(enumeration_path)
+        self.dis = YOLO(disease_path)
+
+        # Optional: pin device ("cpu", "cuda:0")
+        self.device = device
+
+    @torch.inference_mode()
+    def infer(
+        self,
+        image_bytes: bytes,
+        imgsz: int = 640,
+        conf_quad: float = 0.25,
+        conf_enum: float = 0.25,
+        conf_dis: float = 0.10,
+        iou_match: float = 0.10,
+        max_center_dist_px: float = 150.0,
+    ) -> dict[str, Any]:
+        start_time = time.time()
+
+        img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+        width, height = img.size
+        np_img = np.array(img)
+
+        # Run three detectors
+        rq = self.quad(np_img, imgsz=imgsz, conf=conf_quad, verbose=False, device=self.device)[0]
+        re = self.enum(np_img, imgsz=imgsz, conf=conf_enum, verbose=False, device=self.device)[0]
+        rd = self.dis(np_img, imgsz=imgsz, conf=conf_dis, verbose=False, device=self.device)[0]
+
+        Q = rq.boxes.xyxy.cpu() if len(rq.boxes) else torch.empty((0, 4))
+        E = re.boxes.xyxy.cpu() if len(re.boxes) else torch.empty((0, 4))
+        D = rd.boxes.xyxy.cpu() if len(rd.boxes) else torch.empty((0, 4))
+
+        q_cls = rq.boxes.cls.cpu().long() if len(rq.boxes) else torch.empty((0,), dtype=torch.long)
+        e_cls = re.boxes.cls.cpu().long() if len(re.boxes) else torch.empty((0,), dtype=torch.long)
+        d_cls = rd.boxes.cls.cpu().long() if len(rd.boxes) else torch.empty((0,), dtype=torch.long)
+
+        q_conf = rq.boxes.conf.cpu() if len(rq.boxes) else torch.empty((0,), dtype=torch.float32)
+        e_conf = re.boxes.conf.cpu() if len(re.boxes) else torch.empty((0,), dtype=torch.float32)
+        d_conf = rd.boxes.conf.cpu() if len(rd.boxes) else torch.empty((0,), dtype=torch.float32)
+
+        # Anchor "teeth" on enumeration detections (per-tooth boxes).
+        # Quadrant detections tend to be large regions and will look like 4 big boxes in the UI.
+        if len(E) == 0:
+            processing_time = round((time.time() - start_time) * 1000)
+            return {
+                "model_version": "yolo_v8_dental_v1",
+                "processing_time_ms": processing_time,
+                "image_width": width,
+                "image_height": height,
+                "teeth": [],
+                "crowding_regions": [],
+                "heatmap": [],
+                "summary": {
+                    "total_teeth_detected": 0,
+                    "missing_teeth": [],
+                    "teeth_with_conditions": 0,
+                    "crowding_detected": False,
+                    "overall_concern_level": "low",
+                },
+            }
+
+        # Match quadrant/disease onto each tooth box.
+        iou_eq = _box_iou_xyxy(E, Q) if len(Q) else None
+        iou_ed = _box_iou_xyxy(E, D) if len(D) else None
+
+        cE = _centers_xyxy(E)
+        cQ = _centers_xyxy(Q) if len(Q) else None
+        cD = _centers_xyxy(D) if len(D) else None
+
+        teeth: list[dict[str, Any]] = []
+        teeth_with_conditions = 0
+
+        for i in range(len(E)):
+            # Tooth enumeration (1..8) from enumeration model
+            enum_name = str(self.enum.names[int(e_cls[i].item())])
+            tooth_conf = float(e_conf[i].item())
+
+            # --- QUADRANT match (IoU else nearest-center) ---
+            quadrant = ""
+            if len(Q):
+                j = int(torch.argmax(iou_eq[i]).item()) if iou_eq is not None else None
+                best_iou = float(iou_eq[i, j]) if (iou_eq is not None and j is not None) else 0.0
+                if best_iou >= iou_match:
+                    quadrant = str(self.quad.names[int(q_cls[j].item())])  # "1".."4"
+                elif cQ is not None:
+                    dist = torch.norm(cQ - cE[i], dim=1)
+                    j2 = int(torch.argmin(dist).item())
+                    if float(dist[j2]) <= max_center_dist_px:
+                        quadrant = str(self.quad.names[int(q_cls[j2].item())])
+
+            arch = "upper" if quadrant in ("1", "2") else "lower" if quadrant in ("3", "4") else "upper"
+
+            # --- DISEASE match (IoU else nearest-center) ---
+            dis_name = None
+            dis_score = None
+            if len(D):
+                k = int(torch.argmax(iou_ed[i]).item()) if iou_ed is not None else None
+                best_iou = float(iou_ed[i, k]) if (iou_ed is not None and k is not None) else 0.0
+                if best_iou >= iou_match:
+                    dis_name = str(self.dis.names[int(d_cls[k].item())])
+                    dis_score = float(d_conf[k].item())
+                elif cD is not None:
+                    dist = torch.norm(cD - cE[i], dim=1)
+                    k2 = int(torch.argmin(dist).item())
+                    if float(dist[k2]) <= max_center_dist_px:
+                        dis_name = str(self.dis.names[int(d_cls[k2].item())])
+                        dis_score = float(d_conf[k2].item())
+
+            # Box conversion to API format (x,y,w,h) from tooth box
+            x1, y1, x2, y2 = [float(v) for v in E[i].tolist()]
+            x = max(0.0, x1)
+            y = max(0.0, y1)
+            w = max(1.0, x2 - x1)
+            h = max(1.0, y2 - y1)
+
+            # FDI approximation: quadrant + enumeration (if available)
+            fdi = ""
+            universal = 0
+            enum_digit = "".join(ch for ch in str(enum_name) if ch.isdigit())
+            if quadrant and enum_digit:
+                fdi = f"{quadrant}{enum_digit}"
+                universal = int(FDI_TO_UNIVERSAL.get(fdi, 0))
+
+            conditions = []
+            status = "normal"
+            if dis_name is not None and dis_score is not None:
+                conditions.append(
+                    {
+                        "type": _disease_to_condition_type(dis_name),
+                        "confidence": round(float(dis_score), 2),
+                        "severity": _severity_from_conf(float(dis_score)),
+                    }
+                )
+                status = "concern"
+                teeth_with_conditions += 1
+
+            # Use universal tooth number when we can, else stable sequence ID
+            tooth_number = universal if universal else (i + 1)
+            tooth_id = f"tooth_{fdi}" if fdi else f"tooth_{tooth_number}"
+
+            teeth.append(
+                {
+                    "id": tooth_id,
+                    "tooth_number": int(tooth_number),
+                    "fdi_number": fdi,
+                    "arch": arch,
+                    "bbox": {"x": round(x), "y": round(y), "w": round(w), "h": round(h)},
+                    "mask_points": [
+                        [round(x), round(y)],
+                        [round(x + w), round(y)],
+                        [round(x + w), round(y + h)],
+                        [round(x), round(y + h)],
+                    ],
+                    "confidence": round(float(tooth_conf), 2),
+                    "conditions": conditions,
+                    "status": status,
+                }
+            )
+
+        overall_concern = "low"
+        if teeth_with_conditions > 4:
+            overall_concern = "high"
+        elif teeth_with_conditions > 2:
+            overall_concern = "moderate"
+
+        processing_time = round((time.time() - start_time) * 1000)
+        return {
+            "model_version": "yolo_v8_dental_v1",
+            "processing_time_ms": processing_time,
+            "image_width": width,
+            "image_height": height,
+            "teeth": teeth,
+            "crowding_regions": [],
+            "heatmap": [],
+            "summary": {
+                "total_teeth_detected": len(teeth),
+                "missing_teeth": [],
+                "teeth_with_conditions": teeth_with_conditions,
+                "crowding_detected": False,
+                "overall_concern_level": overall_concern,
+            },
+        }
+
+
+_ENSEMBLE: Optional[DentalYoloEnsemble] = None
+
+
+def run_real_inference(image_bytes: bytes, model_dir: str) -> dict[str, Any]:
+    """
+    Real inference entrypoint used by FastAPI.
+    Expects three weight files in model_dir. Filenames can be overridden via env vars:
+      - QUADRANT_MODEL (default: quadrant_best.pt)
+      - ENUMERATION_MODEL (default: enumeration_best.pt)
+      - DISEASE_MODEL (default: disease_best.pt)
+    """
+    global _ENSEMBLE
+
+    quad_name = os.getenv("QUADRANT_MODEL", "quadrant_best.pt")
+    enum_name = os.getenv("ENUMERATION_MODEL", "enumeration_best.pt")
+    dis_name = os.getenv("DISEASE_MODEL", "disease_best.pt")
+    device = os.getenv("DEVICE")  # "cpu" or "cuda:0"
+
+    quad_path = os.path.join(model_dir, quad_name)
+    enum_path = os.path.join(model_dir, enum_name)
+    dis_path = os.path.join(model_dir, dis_name)
+
+    missing = [p for p in (quad_path, enum_path, dis_path) if not os.path.exists(p)]
+    if missing:
+        raise FileNotFoundError(f"Missing model weights: {missing}. Place them under {model_dir}.")
+
+    if _ENSEMBLE is None:
+        _ENSEMBLE = DentalYoloEnsemble(
+            quadrant_path=quad_path,
+            enumeration_path=enum_path,
+            disease_path=dis_path,
+            device=device,
+        )
+
+    return _ENSEMBLE.infer(image_bytes)

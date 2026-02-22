@@ -8,3 +8,24 @@ dist
 # Firebase credentials (never commit)
 server/service-account.json
 **/service-account*.json
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Local scratch / temp
+.tmp_test/
+*.tmp
+
+# Model weights and exports (keep out of git)
+*.pt
+*.onnx
+*.engine
+*.tflite
+*.mlmodel
+
+# Ultralytics/YOLO artifacts
+runs/
+**/runs/
+wandb/
+**/wandb/
