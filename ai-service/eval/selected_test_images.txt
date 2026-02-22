@@ -1,0 +1,27 @@
+Selected test images (ground-truth counts from COCO `category_id_3`)
+===================================================================
+
+Images directory:
+<set this to your local dataset path, e.g.>
+.../training_data/training_data/quadrant-enumeration-disease/xrays
+
+Format:
+<filename>\t<counts dict>
+
+--- Caries-heavy ---
+train_273.png	{'Impacted': 4, 'Deep Caries': 3, 'Caries': 14, 'Periapical Lesion': 2}
+train_391.png	{'Caries': 13, 'Impacted': 1, 'Periapical Lesion': 2, 'Deep Caries': 1}
+train_663.png	{'Caries': 12, 'Deep Caries': 2, 'Periapical Lesion': 1}
+train_480.png	{'Caries': 12}
+train_145.png	{'Periapical Lesion': 4, 'Caries': 11}
+
+--- Deep-caries-heavy ---
+train_3.png	{'Deep Caries': 9, 'Caries': 10, 'Impacted': 2}
+train_190.png	{'Deep Caries': 8, 'Caries': 7}
+train_102.png	{'Deep Caries': 7}
+train_294.png	{'Deep Caries': 7, 'Caries': 1, 'Periapical Lesion': 2}
+
+--- Periapical-lesion-heavy (rare class) ---
+train_510.png	{'Caries': 3, 'Periapical Lesion': 4}
+train_420.png	{'Periapical Lesion': 4, 'Deep Caries': 2, 'Caries': 5}
+

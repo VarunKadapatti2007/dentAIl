@@ -81,7 +81,7 @@ export interface ToothAnnotation {
 }
 
 export interface ToothCondition {
-  type: 'root_canal' | 'implant' | 'crown' | 'filling' | 'caries' | 'lesion';
+  type: 'root_canal' | 'implant' | 'crown' | 'filling' | 'caries' | 'lesion' | 'impacted' | 'deep_caries' | 'periapical_lesion';
   confidence: number;
   severity?: 'mild' | 'moderate' | 'severe';
 }

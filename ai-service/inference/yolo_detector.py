@@ -323,6 +323,58 @@ def _normalize_disease_for_caries_only(name: str) -> Optional[str]:
     return None
 
 
+def _normalize_disease_for_caries_and_deep(name: str) -> Optional[str]:
+    """
+    When tuning caries performance, optionally restrict conditions to caries-like labels only,
+    but keep Caries vs Deep Caries separate.
+    Returns normalized label or None if it should be dropped.
+    """
+    n = name.strip().lower()
+    if n == "caries":
+        return "Caries"
+    if n == "deep caries":
+        return "Deep Caries"
+    return None
+
+
+def _normalize_disease_for_caries_deep_impacted(name: str) -> Optional[str]:
+    """
+    Restrict conditions to Caries, Deep Caries, and Impacted.
+    Returns normalized label or None if it should be dropped.
+    """
+    n = name.strip().lower()
+    if n == "caries":
+        return "Caries"
+    if n == "deep caries":
+        return "Deep Caries"
+    if n == "impacted":
+        return "Impacted"
+    return None
+
+
+def _infer_quadrant_from_box(xyxy: "torch.Tensor", width: int, height: int) -> str:
+    """
+    Fallback quadrant inference from box center.
+
+    Assumes panoramic-style layout (common): patient's right appears on image left.
+    FDI quadrants:
+      1: upper right, 2: upper left, 3: lower left, 4: lower right (patient perspective)
+    """
+    x1, y1, x2, y2 = [float(v) for v in xyxy.tolist()]
+    cx = (x1 + x2) / 2.0
+    cy = (y1 + y2) / 2.0
+    left_side = cx < (width / 2.0)   # image-left ~ patient-right
+    upper = cy < (height / 2.0)
+
+    if upper and left_side:
+        return "1"
+    if upper and not left_side:
+        return "2"
+    if not upper and not left_side:
+        return "3"
+    return "4"
+
+
 class DentalYoloEnsemble:
     """
     Loads three YOLOv8 detectors and merges their predictions into a single list
@@ -362,6 +414,7 @@ class DentalYoloEnsemble:
     ) -> dict[str, Any]:
         start_time = time.time()
         disease_mode = os.getenv("DISEASE_MODE", "all").strip().lower()
+        lesion_conf = float(os.getenv("LESION_CONF", "0.35"))
 
         img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
         width, height = img.size
@@ -415,6 +468,7 @@ class DentalYoloEnsemble:
 
         teeth: list[dict[str, Any]] = []
         teeth_with_conditions = 0
+        best_by_fdi: dict[str, tuple[float, dict[str, Any]]] = {}
 
         for i in range(len(E)):
             # Tooth enumeration (1..8) from enumeration model
@@ -434,7 +488,10 @@ class DentalYoloEnsemble:
                     if float(dist[j2]) <= max_center_dist_px:
                         quadrant = str(self.quad.names[int(q_cls[j2].item())])
 
-            arch = "upper" if quadrant in ("1", "2") else "lower" if quadrant in ("3", "4") else "upper"
+            if quadrant not in ("1", "2", "3", "4"):
+                quadrant = _infer_quadrant_from_box(E[i], width=width, height=height)
+
+            arch = "upper" if quadrant in ("1", "2") else "lower"
 
             # --- DISEASE match (IoU else nearest-center) ---
             dis_name = None
@@ -452,16 +509,28 @@ class DentalYoloEnsemble:
                         dis_name = str(self.dis.names[int(d_cls[k2].item())])
                         dis_score = float(d_conf[k2].item())
 
-            # Enforce high-precision threshold on matched disease (even after matching)
-            if dis_score is not None and dis_score < conf_dis:
-                dis_name = None
-                dis_score = None
-
-            # Optional caries-only mode while tuning
-            if dis_name is not None and disease_mode == "caries_only":
-                dis_name = _normalize_disease_for_caries_only(dis_name)
-                if dis_name is None:
+            # Enforce thresholds on matched disease (even after matching).
+            # Default is high precision (conf_dis). Lesions can use a lower threshold (LESION_CONF).
+            if dis_score is not None and dis_name is not None:
+                thresh = lesion_conf if dis_name.strip().lower() == "periapical lesion" else conf_dis
+                if dis_score < thresh:
+                    dis_name = None
                     dis_score = None
+
+            # Optional tuning modes for disease labels
+            if dis_name is not None:
+                if disease_mode == "caries_only":
+                    dis_name = _normalize_disease_for_caries_only(dis_name)
+                    if dis_name is None:
+                        dis_score = None
+                elif disease_mode in ("caries_deep", "caries_and_deep"):
+                    dis_name = _normalize_disease_for_caries_and_deep(dis_name)
+                    if dis_name is None:
+                        dis_score = None
+                elif disease_mode in ("caries_deep_impacted", "caries_deep_impact", "caries_and_deep_and_impacted"):
+                    dis_name = _normalize_disease_for_caries_deep_impacted(dis_name)
+                    if dis_name is None:
+                        dis_score = None
 
             # Box conversion to API format (x,y,w,h) from tooth box
             x1, y1, x2, y2 = [float(v) for v in E[i].tolist()]
@@ -474,13 +543,14 @@ class DentalYoloEnsemble:
             fdi = ""
             universal = 0
             enum_digit = "".join(ch for ch in str(enum_name) if ch.isdigit())
-            if quadrant and enum_digit:
+            if quadrant in ("1", "2", "3", "4") and enum_digit:
                 fdi = f"{quadrant}{enum_digit}"
                 universal = int(FDI_TO_UNIVERSAL.get(fdi, 0))
 
             conditions = []
             status = "normal"
             if dis_name is not None and dis_score is not None:
+                # Treat impacted as a condition as well so it shows up in the findings list.
                 conditions.append(
                     {
                         "type": _disease_to_condition_type(dis_name),
@@ -488,31 +558,46 @@ class DentalYoloEnsemble:
                         "severity": _severity_from_conf(float(dis_score)),
                     }
                 )
-                status = "concern"
+                status = "impacted" if _disease_to_condition_type(dis_name) == "impacted" else "concern"
                 teeth_with_conditions += 1
 
             # Use universal tooth number when we can, else stable sequence ID
-            tooth_number = universal if universal else (i + 1)
-            tooth_id = f"tooth_{fdi}" if fdi else f"tooth_{tooth_number}"
+            # UI uses tooth_number as the primary label. Prefer FDI for consistency.
+            if fdi:
+                tooth_number = int(fdi)  # e.g. 36
+                tooth_id = f"tooth_{fdi}"
+            else:
+                tooth_number = i + 1
+                tooth_id = f"tooth_{tooth_number}"
 
-            teeth.append(
-                {
-                    "id": tooth_id,
-                    "tooth_number": int(tooth_number),
-                    "fdi_number": fdi,
-                    "arch": arch,
-                    "bbox": {"x": round(x), "y": round(y), "w": round(w), "h": round(h)},
-                    "mask_points": [
-                        [round(x), round(y)],
-                        [round(x + w), round(y)],
-                        [round(x + w), round(y + h)],
-                        [round(x), round(y + h)],
-                    ],
-                    "confidence": round(float(tooth_conf), 2),
-                    "conditions": conditions,
-                    "status": status,
-                }
-            )
+            tooth_obj = {
+                "id": tooth_id,
+                "tooth_number": int(tooth_number),
+                "fdi_number": fdi,
+                "arch": arch,
+                "bbox": {"x": round(x), "y": round(y), "w": round(w), "h": round(h)},
+                "mask_points": [
+                    [round(x), round(y)],
+                    [round(x + w), round(y)],
+                    [round(x + w), round(y + h)],
+                    [round(x), round(y + h)],
+                ],
+                "confidence": round(float(tooth_conf), 2),
+                "conditions": conditions,
+                "status": status,
+            }
+
+            # De-duplicate by FDI: keep highest-confidence detection per tooth.
+            if fdi:
+                prev = best_by_fdi.get(fdi)
+                if prev is None or tooth_conf > prev[0]:
+                    best_by_fdi[fdi] = (tooth_conf, tooth_obj)
+            else:
+                teeth.append(tooth_obj)
+
+        if best_by_fdi:
+            teeth.extend([v[1] for v in best_by_fdi.values()])
+            teeth.sort(key=lambda t: t.get("tooth_number", 0))
 
         overall_concern = "low"
         if teeth_with_conditions > 4:
