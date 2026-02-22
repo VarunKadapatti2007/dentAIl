@@ -5,9 +5,10 @@ Accepts dental X-ray images and returns structured annotation JSON.
 
 import os
 from dotenv import load_dotenv
-from fastapi import FastAPI, UploadFile, File, HTTPException
+from fastapi import FastAPI, UploadFile, File, HTTPException, Body
 from fastapi.middleware.cors import CORSMiddleware
 from inference.yolo_detector import run_mock_inference, run_real_inference
+from training_queue import enqueue_job, trigger_process, run_full_retrain
 
 load_dotenv()
 
@@ -81,6 +82,41 @@ async def infer(image: UploadFile = File(...)):
             raise HTTPException(status_code=500, detail=f"Inference failed: {e}")
 
     return result
+
+
+@app.post("/train/queue")
+async def train_queue(body: dict = Body(...)):
+    """
+    Enqueue an approved annotation for model training.
+    Called by the server when a doctor marks an annotation as reviewed.
+    """
+    annotation_id = body.get("annotationId")
+    xray_id = body.get("xrayId")
+    doctor_id = body.get("doctorId")
+    if not annotation_id or not xray_id:
+        raise HTTPException(status_code=400, detail="annotationId and xrayId required")
+    enqueue_job(
+        annotation_id=annotation_id,
+        xray_id=xray_id,
+        doctor_id=doctor_id or "",
+    )
+    trigger_process()
+    return {"status": "queued", "annotationId": annotation_id}
+
+
+@app.post("/train/run")
+async def train_run(body: dict = Body(...)):
+    """
+    Run full model retrain when at least 5 x-rays have all teeth approved.
+    Called by the server when an annotation update results in >= 5 approved annotations for the doctor.
+    """
+    doctor_id = body.get("doctorId")
+    if not doctor_id:
+        raise HTTPException(status_code=400, detail="doctorId required")
+    import threading
+    thread = threading.Thread(target=run_full_retrain, args=(doctor_id,), daemon=True)
+    thread.start()
+    return {"status": "started", "message": "Full retrain running in background"}
 
 
 if __name__ == "__main__":

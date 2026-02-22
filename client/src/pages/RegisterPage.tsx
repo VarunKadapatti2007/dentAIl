@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { Link, useNavigate } from 'react-router-dom';
 import { UserPlus, User, Building2, Mail, Lock, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
-import { BrandingPanel } from '../components/auth/BrandingPanel';
+import { AuthLayout } from '../components/auth/AuthLayout';
 import { toast } from '../components/ui/Toast';
 import { LoadingSpinner } from '../components/ui/LoadingSpinner';
 
@@ -33,6 +33,11 @@ const specialties = [
   'Pediatric Dentistry',
   'Periodontics',
 ];
+
+const inputClass =
+  'w-full py-2.5 bg-white/5 border border-gray-500/50 rounded-xl text-white text-sm placeholder:text-white/40 focus:outline-none focus:border-gray-400/60 focus:ring-1 focus:ring-gray-400/30 transition-colors duration-150';
+const inputClassWithPl = inputClass + ' pr-4';
+const iconClass = 'absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/50 pointer-events-none';
 
 export function RegisterPage() {
   const { register: registerUser } = useAuth();
@@ -78,67 +83,66 @@ export function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-2 overflow-hidden">
-      <BrandingPanel />
-
-      <div className="flex items-center justify-center p-6 sm:p-8 overflow-y-auto">
+    <AuthLayout>
+      <div className="flex flex-1 items-center justify-center p-8 sm:p-10 overflow-y-auto">
         <div className="w-full max-w-sm">
-          {/* Mobile logo */}
-          <div className="lg:hidden text-center mb-8">
-            <h1 className="font-heading text-2xl font-bold text-text-primary">
+          <div className="text-center mb-8">
+            <h1 className="font-heading text-4xl font-bold text-white">
               Dental<span className="text-accent-teal">AI</span>
             </h1>
           </div>
 
-          <div className="mb-8">
-            <h2 className="font-heading text-2xl font-bold text-text-primary">Create your account</h2>
-            <p className="text-text-secondary text-sm mt-1">Get started with AI-powered dental analysis</p>
+          <div className="mb-8 text-center">
+            <h2 className="font-heading text-2xl font-bold text-white">Create your account</h2>
+            <p className="text-white/70 text-sm mt-1 font-medium">Get started with AI-powered dental analysis</p>
           </div>
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form onSubmit={handleSubmit(onSubmit)}>
             {/* Full Name */}
-            <div>
-              <label className="block text-sm font-medium text-text-secondary mb-1.5">Full Name</label>
+            <div className="space-y-2 mb-6">
+              <label className="block text-sm font-bold text-white">Full Name</label>
               <div className="relative">
-                <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
+                <User className={iconClass} />
                 <input
                   {...register('name')}
                   type="text"
                   placeholder="Dr. Jane Smith"
-                  className="w-full pl-10 pr-4 py-2.5 bg-bg-card border border-border rounded-lg text-text-primary text-sm placeholder:text-text-muted focus:outline-none focus:border-accent-teal focus:ring-1 focus:ring-accent-teal/30 transition-colors duration-150"
+                  style={{ paddingLeft: '2.75rem' }}
+                  className={inputClassWithPl}
                 />
               </div>
               {errors.name && <p className="text-accent-red text-xs mt-1">{errors.name.message}</p>}
             </div>
 
-            {/* Clinic */}
-            <div>
-              <label className="block text-sm font-medium text-text-secondary mb-1.5">Clinic / Practice Name</label>
+            {/* Clinic / Practice Name */}
+            <div className="space-y-2 mb-6">
+              <label className="block text-sm font-bold text-white">Clinic / Practice Name</label>
               <div className="relative">
-                <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
+                <Building2 className={iconClass} />
                 <input
                   {...register('clinic')}
                   type="text"
                   placeholder="Bright Smile Dental"
-                  className="w-full pl-10 pr-4 py-2.5 bg-bg-card border border-border rounded-lg text-text-primary text-sm placeholder:text-text-muted focus:outline-none focus:border-accent-teal focus:ring-1 focus:ring-accent-teal/30 transition-colors duration-150"
+                  style={{ paddingLeft: '2.75rem' }}
+                  className={inputClassWithPl}
                 />
               </div>
               {errors.clinic && <p className="text-accent-red text-xs mt-1">{errors.clinic.message}</p>}
             </div>
 
             {/* Specialty */}
-            <div>
-              <label className="block text-sm font-medium text-text-secondary mb-1.5">Specialty</label>
+            <div className="space-y-2 mb-6">
+              <label className="block text-sm font-bold text-white">Specialty</label>
               <select
                 {...register('specialty')}
-                className="w-full px-4 py-2.5 bg-bg-card border border-border rounded-lg text-text-primary text-sm focus:outline-none focus:border-accent-teal focus:ring-1 focus:ring-accent-teal/30 transition-colors duration-150 appearance-none"
+                className="w-full px-4 py-2.5 bg-white/5 border border-gray-500/50 rounded-xl text-white text-sm focus:outline-none focus:border-gray-400/60 focus:ring-1 focus:ring-gray-400/30 transition-colors duration-150 appearance-none"
                 defaultValue=""
               >
-                <option value="" disabled className="text-text-muted">
+                <option value="" disabled className="text-white/50">
                   Select your specialty
                 </option>
                 {specialties.map((s) => (
-                  <option key={s} value={s} className="bg-bg-card">
+                  <option key={s} value={s} className="bg-black text-white">
                     {s}
                   </option>
                 ))}
@@ -147,35 +151,37 @@ export function RegisterPage() {
             </div>
 
             {/* Email */}
-            <div>
-              <label className="block text-sm font-medium text-text-secondary mb-1.5">Email</label>
+            <div className="space-y-2 mb-6">
+              <label className="block text-sm font-bold text-white">Email</label>
               <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
+                <Mail className={iconClass} />
                 <input
                   {...register('email')}
                   type="email"
                   placeholder="doctor@clinic.com"
-                  className="w-full pl-10 pr-4 py-2.5 bg-bg-card border border-border rounded-lg text-text-primary text-sm placeholder:text-text-muted focus:outline-none focus:border-accent-teal focus:ring-1 focus:ring-accent-teal/30 transition-colors duration-150"
+                  style={{ paddingLeft: '2.75rem' }}
+                  className={inputClassWithPl}
                 />
               </div>
               {errors.email && <p className="text-accent-red text-xs mt-1">{errors.email.message}</p>}
             </div>
 
             {/* Password */}
-            <div>
-              <label className="block text-sm font-medium text-text-secondary mb-1.5">Password</label>
+            <div className="space-y-2 mb-6">
+              <label className="block text-sm font-bold text-white">Password</label>
               <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
+                <Lock className={iconClass} />
                 <input
                   {...register('password')}
                   type={showPassword ? 'text' : 'password'}
                   placeholder="At least 6 characters"
-                  className="w-full pl-10 pr-10 py-2.5 bg-bg-card border border-border rounded-lg text-text-primary text-sm placeholder:text-text-muted focus:outline-none focus:border-accent-teal focus:ring-1 focus:ring-accent-teal/30 transition-colors duration-150"
+                  style={{ paddingLeft: '2.75rem' }}
+                  className={inputClassWithPl + ' pr-10'}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-secondary transition-colors duration-150"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-white/50 hover:text-white/80 transition-colors duration-150"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -185,15 +191,16 @@ export function RegisterPage() {
             </div>
 
             {/* Confirm Password */}
-            <div>
-              <label className="block text-sm font-medium text-text-secondary mb-1.5">Confirm Password</label>
+            <div className="space-y-2 mb-6">
+              <label className="block text-sm font-bold text-white">Confirm Password</label>
               <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
+                <Lock className={iconClass} />
                 <input
                   {...register('confirmPassword')}
                   type={showPassword ? 'text' : 'password'}
                   placeholder="Confirm your password"
-                  className="w-full pl-10 pr-4 py-2.5 bg-bg-card border border-border rounded-lg text-text-primary text-sm placeholder:text-text-muted focus:outline-none focus:border-accent-teal focus:ring-1 focus:ring-accent-teal/30 transition-colors duration-150"
+                  style={{ paddingLeft: '2.75rem' }}
+                  className={inputClassWithPl}
                 />
               </div>
               {errors.confirmPassword && (
@@ -205,7 +212,7 @@ export function RegisterPage() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full flex items-center justify-center gap-2 py-2.5 bg-accent-teal text-bg-primary font-semibold text-sm rounded-lg hover:opacity-90 disabled:opacity-50 transition-opacity duration-150 mt-6"
+              className="w-full flex items-center justify-center gap-2 py-2.5 bg-accent-teal text-black font-bold text-sm rounded-xl hover:opacity-90 disabled:opacity-50 transition-opacity duration-150"
             >
               {isSubmitting ? (
                 <LoadingSpinner size="sm" />
@@ -218,7 +225,7 @@ export function RegisterPage() {
             </button>
           </form>
 
-          <p className="text-center text-sm text-text-secondary mt-6">
+          <p className="text-center text-sm text-white/70 mt-6">
             Already have an account?{' '}
             <Link to="/login" className="text-accent-teal hover:underline font-medium">
               Sign in
@@ -226,6 +233,6 @@ export function RegisterPage() {
           </p>
         </div>
       </div>
-    </div>
+    </AuthLayout>
   );
 }

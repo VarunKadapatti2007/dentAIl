@@ -48,7 +48,6 @@ router.get('/summary', async (req: AuthenticatedRequest, res: Response): Promise
     res.json({
       totalPatients,
       casesThisMonth,
-      xraysAnalyzed,
       findingsFlagged,
       exportedCases,
       totalCases: casesSnap.size,
@@ -56,6 +55,37 @@ router.get('/summary', async (req: AuthenticatedRequest, res: Response): Promise
   } catch (err) {
     console.error('Error getting report summary:', err);
     res.status(500).json({ error: 'Failed to get report summary' });
+  }
+});
+
+// GET /api/reports/model-status — when the model was last queued for training (doctor-approved case)
+router.get('/model-status', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const doctorId = req.user!.uid;
+    const snap = await firestore
+      .collection('training_queue')
+      .where('doctorId', '==', doctorId)
+      .limit(100)
+      .get();
+
+    const sorted = snap.docs.sort((a, b) => {
+      const aT = (a.data().createdAt as { _seconds?: number })?._seconds ?? 0;
+      const bT = (b.data().createdAt as { _seconds?: number })?._seconds ?? 0;
+      return bT - aT;
+    });
+    const doc = sorted[0];
+    const createdAt = doc?.data()?.createdAt;
+    let lastTrainedAt: string | null = null;
+    if (createdAt && typeof (createdAt as { toDate?: () => Date }).toDate === 'function') {
+      lastTrainedAt = (createdAt as { toDate: () => Date }).toDate().toISOString();
+    } else if (createdAt && (createdAt as { _seconds?: number })._seconds != null) {
+      lastTrainedAt = new Date((createdAt as { _seconds: number })._seconds * 1000).toISOString();
+    }
+
+    res.json({ lastTrainedAt });
+  } catch (err) {
+    console.error('Error getting model status:', err);
+    res.status(500).json({ error: 'Failed to get model status' });
   }
 });
 

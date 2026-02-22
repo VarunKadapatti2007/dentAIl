@@ -7,6 +7,7 @@ import caseRoutes from './routes/cases';
 import xrayRoutes from './routes/xrays';
 import doctorRoutes from './routes/doctors';
 import reportRoutes from './routes/reports';
+import internalRoutes from './routes/internal';
 
 dotenv.config();
 
@@ -31,6 +32,7 @@ app.use('/api/cases', verifyFirebaseToken, caseRoutes);
 app.use('/api/xrays', verifyFirebaseToken, xrayRoutes);
 app.use('/api/doctors', verifyFirebaseToken, doctorRoutes);
 app.use('/api/reports', verifyFirebaseToken, reportRoutes);
+app.use('/api/internal', internalRoutes);
 
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);

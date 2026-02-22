@@ -28,7 +28,7 @@ export function FullPageLoader() {
     <div className="flex items-center justify-center h-screen w-screen bg-bg-primary">
       <div className="flex flex-col items-center gap-4">
         <LoadingSpinner size="lg" />
-        <p className="text-text-secondary font-body text-sm">Loading DentalAI...</p>
+        <p className="text-text-secondary font-body text-sm font-medium text-center">Loading DentalAI...</p>
       </div>
     </div>
   );

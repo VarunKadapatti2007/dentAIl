@@ -100,6 +100,74 @@ router.post(
   }
 );
 
+// GET /api/xrays/corrections/export — export doctor corrections for model learning (training data)
+router.get('/corrections/export', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const doctorId = req.user!.uid;
+    const limit = Math.min(parseInt(String(req.query.limit), 10) || 500, 2000);
+
+    const snap = await firestore
+      .collection('corrections')
+      .where('doctorId', '==', doctorId)
+      .limit(limit)
+      .get();
+
+    const xrayIds = new Set<string>();
+    snap.docs.forEach((d) => {
+      const x = d.data().xrayId;
+      if (x) xrayIds.add(x);
+    });
+
+    const examples: Array<{
+      xrayId: string;
+      imageUrl: string;
+      width: number;
+      height: number;
+      teeth: Array<{ id: string; bbox: { x: number; y: number; w: number; h: number }; toothNumber: number; fdiNumber: string; arch: string }>;
+    }> = [];
+
+    for (const xrayId of xrayIds) {
+      const xrayDoc = await firestore.collection('xrays').doc(xrayId).get();
+      if (!xrayDoc.exists) continue;
+      const xray = xrayDoc.data()!;
+      if (xray.doctorId !== doctorId) continue;
+
+      const annSnap = await firestore
+        .collection('annotations')
+        .where('xrayId', '==', xrayId)
+        .where('doctorId', '==', doctorId)
+        .get();
+      const annSorted = annSnap.docs.sort(
+        (a, b) => (b.data().version ?? 0) - (a.data().version ?? 0)
+      );
+      const annotation = annSorted[0]?.data();
+      if (!annotation?.teeth?.length) continue;
+
+      examples.push({
+        xrayId,
+        imageUrl: xray.imageUrl,
+        width: xray.width || 0,
+        height: xray.height || 0,
+        teeth: (annotation.teeth as Array<{ id: string; bbox: { x: number; y: number; w: number; h: number }; toothNumber: number; fdiNumber: string; arch: string }>).map(
+          (t: { id: string; bbox: { x: number; y: number; w: number; h: number }; toothNumber: number; fdiNumber: string; arch: string }) => ({
+            id: t.id,
+            bbox: t.bbox,
+            toothNumber: t.toothNumber,
+            fdiNumber: t.fdiNumber,
+            arch: t.arch,
+          })
+        ),
+      });
+    }
+
+    res.json({ examples, count: examples.length });
+  } catch (err) {
+    console.error('Error exporting corrections:', err);
+    const message = err instanceof Error ? err.message : 'Failed to export';
+    res.status(500).json({ error: message });
+  }
+});
+
 // GET /api/xrays/:id — get single X-ray
 router.get('/:id', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
@@ -334,13 +402,46 @@ router.get('/:id/annotation', async (req: AuthenticatedRequest, res: Response): 
   }
 });
 
-// PATCH /api/xrays/:id/annotation — update annotation (doctor notes, approvals)
+// Helper: record a correction for model learning
+async function recordCorrection(
+  firestore: admin.firestore.Firestore,
+  payload: {
+    xrayId: string;
+    annotationId: string;
+    doctorId: string;
+    caseId?: string;
+    changeType: 'bbox' | 'condition_add' | 'condition_remove' | 'tooth_delete' | 'tooth_add';
+    payload: unknown;
+  }
+): Promise<void> {
+  await firestore.collection('corrections').add({
+    ...payload,
+    createdAt: admin.firestore.Timestamp.now(),
+  });
+}
+
+// PATCH /api/xrays/:id/annotation — update annotation (notes, approvals, bbox, conditions, add/delete teeth)
 router.patch('/:id/annotation', async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const doctorId = req.user!.uid;
     const id = paramStr(req.params.id);
     const body = req.body as {
-      teeth?: Array<{ id: string; doctorNotes?: string; approved?: boolean }>;
+      teeth?: Array<{
+        id: string;
+        doctorNotes?: string;
+        approved?: boolean;
+        bbox?: { x: number; y: number; w: number; h: number };
+        conditions?: Array<{ type: string; confidence: number; severity?: string }>;
+        _delete?: boolean;
+      }>;
+      teethAdd?: Array<{
+        toothNumber: number;
+        fdiNumber: string;
+        arch: 'upper' | 'lower';
+        bbox: { x: number; y: number; w: number; h: number };
+        conditions?: Array<{ type: string; confidence: number; severity?: string }>;
+        status?: string;
+      }>;
       findings?: Array<{ id: string; approved?: boolean }>;
       isDoctorApproved?: boolean;
     };
@@ -359,16 +460,99 @@ router.patch('/:id/annotation', async (req: AuthenticatedRequest, res: Response)
     const sorted = snapshot.docs.sort((a, b) => (b.data().version ?? 0) - (a.data().version ?? 0));
     const docRef = sorted[0].ref;
     const current = sorted[0].data();
+    const annotationId = docRef.id;
     const now = admin.firestore.Timestamp.now();
 
-    const teeth = [...(current.teeth || [])];
+    let teeth = [...(current.teeth || [])];
+
     if (body.teeth) {
       for (const update of body.teeth) {
+        if (update._delete) {
+          const idx = teeth.findIndex((t: { id: string }) => t.id === update.id);
+          if (idx >= 0) {
+            await recordCorrection(firestore, {
+              xrayId: id,
+              annotationId,
+              doctorId,
+              caseId: current.caseId,
+              changeType: 'tooth_delete',
+              payload: { toothId: update.id, tooth: teeth[idx] },
+            });
+            teeth.splice(idx, 1);
+          }
+          continue;
+        }
         const idx = teeth.findIndex((t: { id: string }) => t.id === update.id);
         if (idx >= 0) {
+          const prev = teeth[idx];
           if (update.doctorNotes !== undefined) teeth[idx] = { ...teeth[idx], doctorNotes: update.doctorNotes };
           if (update.approved !== undefined) teeth[idx] = { ...teeth[idx], approved: update.approved };
+          if (update.bbox !== undefined) {
+            await recordCorrection(firestore, {
+              xrayId: id,
+              annotationId,
+              doctorId,
+              caseId: current.caseId,
+              changeType: 'bbox',
+              payload: { toothId: update.id, previousBbox: prev.bbox, newBbox: update.bbox },
+            });
+            teeth[idx] = { ...teeth[idx], bbox: update.bbox };
+          }
+          if (update.conditions !== undefined) {
+            const prevCond = (prev.conditions || []).map((c: { type: string }) => c.type);
+            const newCond = update.conditions.map((c) => c.type);
+            const added = newCond.filter((t: string) => !prevCond.includes(t));
+            const removed = prevCond.filter((t: string) => !newCond.includes(t));
+            if (added.length) {
+              await recordCorrection(firestore, {
+                xrayId: id,
+                annotationId,
+                doctorId,
+                caseId: current.caseId,
+                changeType: 'condition_add',
+                payload: { toothId: update.id, conditions: update.conditions.filter((c) => added.includes(c.type)) },
+              });
+            }
+            if (removed.length) {
+              await recordCorrection(firestore, {
+                xrayId: id,
+                annotationId,
+                doctorId,
+                caseId: current.caseId,
+                changeType: 'condition_remove',
+                payload: { toothId: update.id, types: removed },
+              });
+            }
+            teeth[idx] = { ...teeth[idx], conditions: update.conditions };
+          }
         }
+      }
+    }
+
+    if (body.teethAdd && body.teethAdd.length > 0) {
+      for (const add of body.teethAdd) {
+        const newId = `tooth_manual_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+        const newTooth = {
+          id: newId,
+          toothNumber: add.toothNumber,
+          fdiNumber: add.fdiNumber,
+          arch: add.arch,
+          bbox: add.bbox,
+          confidence: 1,
+          conditions: add.conditions || [],
+          status: (add.status as 'normal' | 'concern' | 'missing' | 'impacted') || 'normal',
+          doctorNotes: null,
+          approved: false,
+        };
+        teeth.push(newTooth);
+        await recordCorrection(firestore, {
+          xrayId: id,
+          annotationId,
+          doctorId,
+          caseId: current.caseId,
+          changeType: 'tooth_add',
+          payload: newTooth,
+        });
       }
     }
 
@@ -383,6 +567,7 @@ router.patch('/:id/annotation', async (req: AuthenticatedRequest, res: Response)
     }
 
     const isDoctorApproved = body.isDoctorApproved ?? current.isDoctorApproved;
+    const newlyApproved = isDoctorApproved && !current.isDoctorApproved;
 
     await docRef.update({
       teeth,
@@ -396,6 +581,47 @@ router.patch('/:id/annotation', async (req: AuthenticatedRequest, res: Response)
         status: 'reviewed',
         updatedAt: now,
       });
+    }
+
+    if (newlyApproved) {
+      await firestore.collection('training_queue').add({
+        annotationId,
+        xrayId: id,
+        doctorId,
+        caseId: current.caseId,
+        status: 'pending',
+        createdAt: now,
+      });
+      const aiUrl = process.env.AI_SERVICE_URL || 'http://localhost:8000';
+      axios
+        .post(`${aiUrl}/train/queue`, {
+          annotationId,
+          xrayId: id,
+          doctorId,
+        }, { timeout: 5000 })
+        .catch((err) => console.warn('AI training queue notify failed:', err?.message));
+    }
+
+    const allTeethApproved = teeth.length > 0 && teeth.every((t: { approved?: boolean }) => t.approved === true);
+    if (allTeethApproved) {
+      const annSnap = await firestore
+        .collection('annotations')
+        .where('doctorId', '==', doctorId)
+        .limit(200)
+        .get();
+      let approvedCount = 0;
+      for (const d of annSnap.docs) {
+        const annTeeth = d.data().teeth || [];
+        if (annTeeth.length > 0 && annTeeth.every((t: { approved?: boolean }) => t.approved === true)) {
+          approvedCount++;
+        }
+      }
+      if (approvedCount >= 5) {
+        const aiUrl = process.env.AI_SERVICE_URL || 'http://localhost:8000';
+        axios
+          .post(`${aiUrl}/train/run`, { doctorId }, { timeout: 10000 })
+          .catch((err) => console.warn('AI train/run failed:', err?.message));
+      }
     }
 
     const updated = { ...current, teeth, findings, isDoctorApproved, editedAt: now };

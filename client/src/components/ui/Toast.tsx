@@ -33,7 +33,7 @@ export function toast(data: Omit<ToastData, 'id'>) {
 }
 
 const variantStyles = {
-  default: 'border-border bg-bg-card',
+  default: 'border-gray-600/50 bg-bg-card',
   success: 'border-accent-teal/30 bg-accent-teal/10',
   error: 'border-accent-red/30 bg-accent-red/10',
   warning: 'border-accent-amber/30 bg-accent-amber/10',
@@ -48,7 +48,7 @@ export function ToastProvider() {
         <ToastPrimitive.Root
           key={t.id}
           className={cn(
-            'rounded-lg border p-4 shadow-lg flex items-start gap-3',
+            'rounded-xl border p-5 shadow-lg flex items-start gap-4',
             variantStyles[t.variant || 'default']
           )}
           onOpenChange={(open) => {
@@ -56,11 +56,11 @@ export function ToastProvider() {
           }}
         >
           <div className="flex-1">
-            <ToastPrimitive.Title className="text-sm font-semibold text-text-primary">
+            <ToastPrimitive.Title className="text-sm font-bold text-text-primary">
               {t.title}
             </ToastPrimitive.Title>
             {t.description && (
-              <ToastPrimitive.Description className="text-xs text-text-secondary mt-1">
+              <ToastPrimitive.Description className="text-xs font-medium text-text-secondary mt-1">
                 {t.description}
               </ToastPrimitive.Description>
             )}
@@ -70,7 +70,7 @@ export function ToastProvider() {
           </ToastPrimitive.Close>
         </ToastPrimitive.Root>
       ))}
-      <ToastPrimitive.Viewport className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 w-[360px] max-w-[calc(100vw-32px)]" />
+      <ToastPrimitive.Viewport className="fixed bottom-6 right-6 z-50 flex flex-col gap-3 w-[380px] max-w-[calc(100vw-48px)]" />
     </ToastPrimitive.Provider>
   );
 }

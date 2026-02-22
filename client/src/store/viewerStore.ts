@@ -22,12 +22,21 @@ interface Transform {
   scale: number;
 }
 
+export interface PendingNewToothBbox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 interface ViewerStore {
   xray: XRay | null;
   annotation: Annotation | null;
   analyzing: boolean;
   selectedToothId: string | null;
   hoveredToothId: string | null;
+  addToothMode: boolean;
+  pendingNewToothBbox: PendingNewToothBbox | null;
   layers: LayerVisibility;
   displaySettings: DisplaySettings;
   transform: Transform;
@@ -36,6 +45,8 @@ interface ViewerStore {
   setAnalyzing: (v: boolean) => void;
   setSelectedTooth: (id: string | null) => void;
   setHoveredTooth: (id: string | null) => void;
+  setAddToothMode: (v: boolean) => void;
+  setPendingNewToothBbox: (box: PendingNewToothBbox | null) => void;
   toggleLayer: (layer: keyof LayerVisibility) => void;
   setTransform: (t: Transform) => void;
   setDisplaySetting: <K extends keyof DisplaySettings>(key: K, value: DisplaySettings[K]) => void;
@@ -65,6 +76,8 @@ export const useViewerStore = create<ViewerStore>((set) => ({
   analyzing: false,
   selectedToothId: null,
   hoveredToothId: null,
+  addToothMode: false,
+  pendingNewToothBbox: null,
   layers: { ...defaultLayers },
   displaySettings: { ...defaultDisplay },
   transform: { ...defaultTransform },
@@ -74,6 +87,8 @@ export const useViewerStore = create<ViewerStore>((set) => ({
   setAnalyzing: (v) => set({ analyzing: v }),
   setSelectedTooth: (id) => set({ selectedToothId: id }),
   setHoveredTooth: (id) => set({ hoveredToothId: id }),
+  setAddToothMode: (v) => set((s) => ({ addToothMode: v, ...(v ? {} : { pendingNewToothBbox: null }) })),
+  setPendingNewToothBbox: (box) => set({ pendingNewToothBbox: box }),
 
   toggleLayer: (layer) =>
     set((state) => ({

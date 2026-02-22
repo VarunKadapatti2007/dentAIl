@@ -15,10 +15,10 @@ export function ViewerControls() {
   };
 
   return (
-    <div className="flex items-center justify-center gap-2 py-2 px-4 bg-bg-secondary border-t border-border">
+    <div className="flex items-center justify-center gap-2 py-1.5 px-3 bg-bg-secondary border-t border-gray-600/50">
       <button
         onClick={zoomOut}
-        className="p-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-bg-card transition-colors duration-150"
+        className="p-1.5 rounded-xl text-text-muted hover:text-text-primary hover:bg-bg-card transition-colors duration-150"
         aria-label="Zoom out"
       >
         <ZoomOut className="w-4 h-4" />
@@ -30,7 +30,7 @@ export function ViewerControls() {
 
       <button
         onClick={zoomIn}
-        className="p-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-bg-card transition-colors duration-150"
+        className="p-1.5 rounded-xl text-text-muted hover:text-text-primary hover:bg-bg-card transition-colors duration-150"
         aria-label="Zoom in"
       >
         <ZoomIn className="w-4 h-4" />
@@ -40,7 +40,7 @@ export function ViewerControls() {
 
       <button
         onClick={resetView}
-        className="p-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-bg-card transition-colors duration-150"
+        className="p-1.5 rounded-xl text-text-muted hover:text-text-primary hover:bg-bg-card transition-colors duration-150"
         aria-label="Fit to screen"
       >
         <Maximize className="w-4 h-4" />

@@ -5,7 +5,7 @@ import { cn } from '../../lib/utils';
 import { LoadingSpinner } from '../ui/LoadingSpinner';
 import { toast } from '../ui/Toast';
 import api from '../../lib/axios';
-import type { Annotation } from '../../types';
+import type { Annotation, ToothAnnotation, ToothCondition } from '../../types';
 import {
   FileSearch,
   Play,
@@ -15,11 +15,101 @@ import {
   XCircle,
   ChevronRight,
   ThumbsUp,
+  Trash2,
+  Plus,
 } from 'lucide-react';
 
+const CONDITION_TYPES: ToothCondition['type'][] = [
+  'root_canal',
+  'implant',
+  'crown',
+  'filling',
+  'caries',
+  'lesion',
+];
+
+function AddConditionButton({
+  selectedTooth,
+  annotation,
+  setAnnotation,
+  updateAnnotation,
+}: {
+  selectedTooth: ToothAnnotation;
+  annotation: Annotation | null;
+  setAnnotation: (a: Annotation) => void;
+  updateAnnotation: (u: { teeth: Array<{ id: string; conditions: ToothCondition[] }> }) => Promise<unknown>;
+}) {
+  const [open, setOpen] = useState(false);
+  if (!annotation) return null;
+  const currentTypes = selectedTooth.conditions.map((c) => c.type);
+  const available = CONDITION_TYPES.filter((t) => !currentTypes.includes(t));
+  return (
+    <div className="mt-2">
+      {available.length > 0 && (
+        <>
+          <button
+            type="button"
+            onClick={() => setOpen((o) => !o)}
+            className="flex items-center gap-1.5 text-[11px] text-accent-teal hover:underline"
+          >
+            <Plus className="w-3 h-3" />
+            Add condition
+          </button>
+          {open && (
+            <div className="mt-1 flex flex-wrap gap-1">
+              {available.map((type) => (
+                <button
+                  key={type}
+                  type="button"
+                  onClick={async () => {
+                    setOpen(false);
+                    const next: ToothCondition[] = [
+                      ...selectedTooth.conditions,
+                      { type, confidence: 1 },
+                    ];
+                    const teeth = annotation.teeth.map((t) =>
+                      t.id === selectedTooth.id ? { ...t, conditions: next } : t
+                    );
+                    setAnnotation({ ...annotation, teeth });
+                    try {
+                      await updateAnnotation({
+                        teeth: [{ id: selectedTooth.id, conditions: next }],
+                      });
+                      toast({ title: 'Condition added', variant: 'success' });
+                    } catch {
+                      setAnnotation({ ...annotation, teeth: annotation.teeth });
+                    }
+                  }}
+                  className="px-2 py-1 rounded-lg bg-bg-card border border-gray-600/50 text-xs text-text-primary hover:border-accent-teal/50"
+                >
+                  {type.replace(/_/g, ' ')}
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 export function FindingsPanel() {
-  const { xray, annotation, analyzing, setAnalyzing, selectedToothId, setSelectedTooth, setAnnotation, setXRay } =
-    useViewerStore();
+  const {
+    xray,
+    annotation,
+    analyzing,
+    setAnalyzing,
+    selectedToothId,
+    setSelectedTooth,
+    setAnnotation,
+    setXRay,
+    addToothMode,
+    setAddToothMode,
+    setPendingNewToothBbox,
+    pendingNewToothBbox,
+  } = useViewerStore();
+  const [addToothNumber, setAddToothNumber] = useState<string>('');
+  const [addToothArch, setAddToothArch] = useState<'upper' | 'lower'>('upper');
   const { updateCase } = useCaseStore();
   const [savingNotes, setSavingNotes] = useState(false);
   const [savingApproval, setSavingApproval] = useState(false);
@@ -31,7 +121,22 @@ export function FindingsPanel() {
 
   const updateAnnotation = useCallback(
     async (updates: {
-      teeth?: Array<{ id: string; doctorNotes?: string; approved?: boolean }>;
+      teeth?: Array<{
+        id: string;
+        doctorNotes?: string;
+        approved?: boolean;
+        bbox?: { x: number; y: number; w: number; h: number };
+        conditions?: ToothCondition[];
+        _delete?: boolean;
+      }>;
+      teethAdd?: Array<{
+        toothNumber: number;
+        fdiNumber: string;
+        arch: 'upper' | 'lower';
+        bbox: { x: number; y: number; w: number; h: number };
+        conditions?: ToothCondition[];
+        status?: string;
+      }>;
       findings?: Array<{ id: string; approved?: boolean }>;
       isDoctorApproved?: boolean;
     }) => {
@@ -119,23 +224,44 @@ export function FindingsPanel() {
   const approvedCount = annotation ? annotation.teeth.filter((t) => t.approved).length : 0;
 
   return (
-    <div className="flex flex-col h-full overflow-y-auto">
+    <div className="flex flex-col flex-1 min-h-0 overflow-y-auto">
       {/* Tooth detail when selected */}
       {selectedTooth && (
-        <div className="p-4 border-b border-border">
+        <div className="p-5 border-b border-gray-600/50">
           <div className="flex items-center justify-between mb-3">
-            <h3 className="font-heading text-sm font-bold text-text-primary">
+            <h3 className="font-heading text-sm font-bold text-text-primary text-center">
               Tooth #{selectedTooth.toothNumber}
               <span className="text-text-muted font-normal ml-1">
                 (FDI: {selectedTooth.fdiNumber})
               </span>
             </h3>
-            <button
-              onClick={() => setSelectedTooth(null)}
-              className="text-xs text-text-muted hover:text-text-primary transition-colors duration-150"
-            >
-              Close
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={async () => {
+                  if (!annotation || !xray) return;
+                  if (!window.confirm('Remove this tooth from the annotation?')) return;
+                  try {
+                    await updateAnnotation({
+                      teeth: [{ id: selectedTooth.id, _delete: true }],
+                    });
+                    setSelectedTooth(null);
+                    toast({ title: 'Tooth removed', variant: 'success' });
+                  } catch {
+                    /* toast in updateAnnotation */
+                  }
+                }}
+                className="p-1 rounded text-text-muted hover:text-accent-red hover:bg-accent-red/10 transition-colors"
+                aria-label="Delete tooth"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+              <button
+                onClick={() => setSelectedTooth(null)}
+                className="text-xs text-text-muted hover:text-text-primary transition-colors duration-150"
+              >
+                Close
+              </button>
+            </div>
           </div>
           <div className="space-y-2 text-xs">
             <div className="flex justify-between">
@@ -154,29 +280,62 @@ export function FindingsPanel() {
             </div>
           </div>
 
-          {selectedTooth.conditions.length > 0 && (
-            <div className="mt-3 pt-3 border-t border-border">
-              <p className="text-xs font-semibold text-text-secondary mb-2">
-                Conditions Detected
-              </p>
-              {selectedTooth.conditions.map((cond, i) => (
+          <div className="mt-3 pt-3 border-t border-gray-600/50">
+            <p className="text-xs font-semibold text-text-secondary mb-2">
+              Conditions
+            </p>
+            {selectedTooth.conditions.length > 0 ? (
+              selectedTooth.conditions.map((cond, i) => (
                 <div
                   key={i}
-                  className="flex items-center justify-between py-1.5 px-2 rounded bg-bg-card mb-1"
+                  className="flex items-center justify-between py-1.5 px-2 rounded-xl bg-bg-card mb-1 group"
                 >
                   <span className="text-xs text-text-primary capitalize">
                     {cond.type.replace(/_/g, ' ')}
                   </span>
-                  <span className="text-xs text-text-muted">
-                    {(cond.confidence * 100).toFixed(0)}%
-                  </span>
+                  <div className="flex items-center gap-1">
+                    <span className="text-xs text-text-muted">
+                      {(cond.confidence * 100).toFixed(0)}%
+                    </span>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const next = selectedTooth.conditions.filter((_, j) => j !== i);
+                        if (!annotation) return;
+                        const teeth = annotation.teeth.map((t) =>
+                          t.id === selectedTooth.id ? { ...t, conditions: next } : t
+                        );
+                        setAnnotation({ ...annotation, teeth });
+                        try {
+                          await updateAnnotation({
+                            teeth: [{ id: selectedTooth.id, conditions: next }],
+                          });
+                          toast({ title: 'Condition removed', variant: 'success' });
+                        } catch {
+                          setAnnotation({ ...annotation, teeth: annotation.teeth });
+                        }
+                      }}
+                      className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-text-muted hover:text-accent-red transition-all"
+                      aria-label="Remove condition"
+                    >
+                      <XCircle className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
-              ))}
-            </div>
-          )}
+              ))
+            ) : (
+              <p className="text-[11px] text-text-muted">None</p>
+            )}
+            <AddConditionButton
+              selectedTooth={selectedTooth}
+              annotation={annotation}
+              setAnnotation={setAnnotation}
+              updateAnnotation={updateAnnotation}
+            />
+          </div>
 
           {/* Doctor notes */}
-          <div className="mt-3 pt-3 border-t border-border">
+          <div className="mt-3 pt-3 border-t border-gray-600/50">
             <p className="text-xs font-semibold text-text-secondary mb-1.5">Doctor Notes</p>
             <textarea
               placeholder="Add notes about this tooth..."
@@ -209,7 +368,7 @@ export function FindingsPanel() {
                   setSavingNotes(false);
                 }
               }}
-              className="w-full px-2 py-1.5 bg-bg-card border border-border rounded text-xs text-text-primary placeholder:text-text-muted resize-none focus:outline-none focus:ring-1 focus:ring-accent-teal/50"
+              className="w-full px-2 py-1.5 bg-bg-card border border-gray-600/50 rounded-xl text-xs text-text-primary placeholder:text-text-muted resize-none focus:outline-none focus:ring-1 focus:ring-accent-teal/50"
             />
             {savingNotes && (
               <p className="text-[10px] text-accent-teal mt-1 flex items-center gap-1">
@@ -236,10 +395,10 @@ export function FindingsPanel() {
               }}
               disabled={savingApproval}
               className={cn(
-                'mt-2 w-full flex items-center justify-center gap-1.5 py-1.5 rounded text-xs font-medium transition-colors',
+                'mt-2 w-full flex items-center justify-center gap-1.5 py-1.5 rounded-xl text-xs font-bold transition-colors',
                 selectedTooth.approved
                   ? 'bg-accent-teal/20 text-accent-teal border border-accent-teal/40'
-                  : 'bg-bg-card border border-border text-text-secondary hover:border-accent-teal/50 hover:text-accent-teal'
+                  : 'bg-bg-card border border-gray-600/50 text-text-secondary hover:border-accent-teal/50 hover:text-accent-teal'
               )}
             >
               <ThumbsUp className="w-3 h-3" />
@@ -250,8 +409,8 @@ export function FindingsPanel() {
       )}
 
       {/* Findings summary */}
-      <div className="p-4 border-b border-border">
-        <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider mb-3">
+      <div className="p-5 border-b border-gray-600/50">
+        <h3 className="text-xs font-bold text-text-muted uppercase tracking-wider mb-3">
           Findings Summary
         </h3>
 
@@ -284,16 +443,16 @@ export function FindingsPanel() {
 
       {/* Concern list */}
       {annotation && teethWithConditions.length > 0 && (
-        <div className="p-4 border-b border-border">
-          <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider mb-3">
+        <div className="p-5 border-b border-gray-600/50">
+          <h3 className="text-xs font-bold text-text-muted uppercase tracking-wider mb-3">
             Concern List
           </h3>
           <div className="space-y-1">
-            {teethWithConditions.map((tooth) => (
+            {teethWithConditions.map((tooth, index) => (
               <button
-                key={tooth.id}
+                key={`${tooth.id}-${index}`}
                 onClick={() => setSelectedTooth(tooth.id)}
-                className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs hover:bg-bg-card transition-colors duration-150 text-left"
+                className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium hover:bg-bg-card transition-colors duration-150 text-left"
               >
                 <div>
                   <span className="text-text-primary font-medium">
@@ -313,8 +472,8 @@ export function FindingsPanel() {
 
       {/* Crowding info */}
       {annotation && annotation.crowdingRegions.length > 0 && (
-        <div className="p-4 border-b border-border">
-          <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider mb-3">
+        <div className="p-5 border-b border-gray-600/50">
+          <h3 className="text-xs font-bold text-text-muted uppercase tracking-wider mb-3">
             Crowding
           </h3>
           {annotation.crowdingRegions.map((region) => (
@@ -328,9 +487,136 @@ export function FindingsPanel() {
         </div>
       )}
 
+      {/* Tools */}
+      {annotation && (
+        <div className="p-5 border-b border-gray-600/50">
+          <h3 className="text-xs font-bold text-text-muted uppercase tracking-wider mb-3">
+            Tools
+          </h3>
+          {!addToothMode ? (
+            <div className="space-y-2">
+              <p className="text-[11px] text-text-muted mb-2">
+                Select a tooth to edit its box, add notes, or add/remove conditions. Add a missed tooth below.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!xray) return;
+                  const w = xray.width || 800;
+                  const h = xray.height || 600;
+                  setPendingNewToothBbox({
+                    x: w / 2 - 40,
+                    y: h / 2 - 40,
+                    w: 80,
+                    h: 80,
+                  });
+                  setAddToothMode(true);
+                  setSelectedTooth(null);
+                }}
+                className="w-full flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-medium border border-accent-teal/50 text-accent-teal hover:bg-accent-teal/10 transition-colors"
+              >
+                <Plus className="w-4 h-4" />
+                Add missed tooth
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <p className="text-[11px] text-text-secondary">
+                Drag and resize the box on the image to cover the missed tooth, then confirm.
+              </p>
+              {pendingNewToothBbox ? (
+                <>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const num = parseInt(addToothNumber, 10);
+                        if (!xray || !annotation || !pendingNewToothBbox || Number.isNaN(num) || num < 1 || num > 32) {
+                          toast({ title: 'Enter tooth number (1–32)', variant: 'error' });
+                          return;
+                        }
+                        const fdiMap: Record<number, string> = {
+                          1: '18', 2: '17', 3: '16', 4: '15', 5: '14', 6: '13', 7: '12', 8: '11',
+                          9: '21', 10: '22', 11: '23', 12: '24', 13: '25', 14: '26', 15: '27', 16: '28',
+                          17: '38', 18: '37', 19: '36', 20: '35', 21: '34', 22: '33', 23: '32', 24: '31',
+                          25: '41', 26: '42', 27: '43', 28: '44', 29: '45', 30: '46', 31: '47', 32: '48',
+                        };
+                        updateAnnotation({
+                          teethAdd: [{
+                            toothNumber: num,
+                            fdiNumber: fdiMap[num] || String(num),
+                            arch: addToothArch,
+                            bbox: pendingNewToothBbox,
+                          }],
+                        })
+                          .then(() => {
+                            setAddToothMode(false);
+                            setPendingNewToothBbox(null);
+                            setAddToothNumber('');
+                            toast({ title: 'Tooth added', variant: 'success' });
+                          })
+                          .catch(() => {});
+                      }}
+                      className="flex-1 py-2 rounded-xl text-xs font-bold bg-accent-teal text-black hover:opacity-90"
+                    >
+                      Add tooth
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAddToothMode(false);
+                        setPendingNewToothBbox(null);
+                        setAddToothNumber('');
+                      }}
+                      className="py-2 px-3 rounded-xl text-xs font-medium border border-gray-600/50 text-text-muted hover:text-text-primary"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[10px] text-text-muted mb-0.5">Tooth # (1–32)</label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={32}
+                        value={addToothNumber}
+                        onChange={(e) => setAddToothNumber(e.target.value)}
+                        className="w-full px-2 py-1.5 rounded-lg bg-bg-card border border-gray-600/50 text-xs text-text-primary"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] text-text-muted mb-0.5">Arch</label>
+                      <select
+                        value={addToothArch}
+                        onChange={(e) => setAddToothArch(e.target.value as 'upper' | 'lower')}
+                        className="w-full px-2 py-1.5 rounded-lg bg-bg-card border border-gray-600/50 text-xs text-text-primary"
+                      >
+                        <option value="upper">Upper</option>
+                        <option value="lower">Lower</option>
+                      </select>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAddToothMode(false)}
+                    className="flex-1 py-2 rounded-xl text-xs font-medium border border-gray-600/50"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* AI Status */}
-      <div className="p-4 border-b border-border">
-        <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider mb-3">
+      <div className="p-5 border-b border-gray-600/50">
+        <h3 className="text-xs font-bold text-text-muted uppercase tracking-wider mb-3">
           AI Status
         </h3>
         <div className="flex items-center gap-2 text-xs mb-3">
@@ -357,7 +643,7 @@ export function FindingsPanel() {
         <button
           onClick={handleAnalyze}
           disabled={analyzing || xray?.status === 'analyzed'}
-          className="w-full flex items-center justify-center gap-2 py-2 bg-accent-teal text-bg-primary text-xs font-semibold rounded-lg hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity duration-150"
+          className="w-full flex items-center justify-center gap-2 py-2.5 bg-accent-teal text-black text-xs font-bold rounded-xl hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity duration-150"
         >
           {analyzing ? (
             <>
@@ -384,6 +670,7 @@ export function FindingsPanel() {
                 await updateAnnotation({ isDoctorApproved: !annotation.isDoctorApproved });
                 toast({
                   title: annotation.isDoctorApproved ? 'Review status removed' : 'Marked as reviewed',
+                  description: annotation.isDoctorApproved ? undefined : 'This case will be used for model improvement.',
                   variant: 'success',
                 });
               } catch {
@@ -394,7 +681,7 @@ export function FindingsPanel() {
             }}
             disabled={savingReview}
             className={cn(
-              'mt-2 w-full flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-semibold transition-colors',
+              'mt-2 w-full flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-bold transition-colors',
               annotation.isDoctorApproved
                 ? 'bg-accent-teal/20 text-accent-teal border border-accent-teal/40'
                 : 'border border-accent-teal/60 text-accent-teal hover:bg-accent-teal/10'
@@ -407,17 +694,17 @@ export function FindingsPanel() {
       </div>
 
       {/* Export */}
-      <div className="p-4">
-        <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider mb-3">
+      <div className="p-5">
+        <h3 className="text-xs font-bold text-text-muted uppercase tracking-wider mb-3">
           Export
         </h3>
         <button
           onClick={handleExport}
           disabled={exporting || !annotation || xray?.status !== 'analyzed'}
           className={cn(
-            'w-full flex items-center justify-center gap-2 py-2 border text-xs font-medium rounded-lg transition-colors',
+            'w-full flex items-center justify-center gap-2 py-2 border text-xs font-bold rounded-xl transition-colors',
             exporting || !annotation || xray?.status !== 'analyzed'
-              ? 'border-border text-text-muted opacity-50 cursor-not-allowed'
+              ? 'border-gray-600/50 text-text-muted opacity-50 cursor-not-allowed'
               : 'border-accent-teal/60 text-accent-teal hover:bg-accent-teal/10'
           )}
         >

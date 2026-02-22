@@ -8,13 +8,13 @@ export function LandmarkLayer() {
 
   return (
     <>
-      {annotation.teeth.map((tooth) => {
+      {annotation.teeth.map((tooth, index) => {
         const cx = tooth.bbox.x + tooth.bbox.w / 2;
         const cy = tooth.bbox.y - 10;
         const label = String(tooth.toothNumber);
 
         return (
-          <Group key={`label-${tooth.id}`} x={cx} y={cy}>
+          <Group key={`label-${tooth.id}-${index}`} x={cx} y={cy}>
             <Circle radius={10} fill="rgba(255,255,255,0.9)" />
             <Text
               text={label}

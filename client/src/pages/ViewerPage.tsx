@@ -108,7 +108,7 @@ export function ViewerPage() {
       <div className="flex items-center justify-center h-full">
         <div className="flex flex-col items-center gap-3">
           <LoadingSpinner size="lg" />
-          <p className="text-text-secondary text-sm">Loading X-ray...</p>
+          <p className="text-text-secondary text-sm font-medium text-center">Loading X-ray...</p>
         </div>
       </div>
     );
@@ -121,7 +121,7 @@ export function ViewerPage() {
           <p className="text-accent-red text-sm mb-4">{error || 'X-ray not found'}</p>
           <button
             onClick={() => navigate('/cases')}
-            className="flex items-center gap-2 px-4 py-2 bg-bg-card border border-border rounded-lg text-text-secondary text-sm hover:text-text-primary transition-colors duration-150 mx-auto"
+            className="flex items-center justify-center gap-2 px-4 py-2 bg-bg-card border border-gray-600/50 rounded-xl text-text-secondary text-sm font-medium hover:text-text-primary transition-colors duration-150 mx-auto"
           >
             <ArrowLeft className="w-4 h-4" />
             Back to Cases
@@ -141,9 +141,9 @@ export function ViewerPage() {
           : 'bg-text-muted/20 text-text-muted';
 
   return (
-    <div className="flex flex-col h-[calc(100vh-3.5rem)] -m-4 sm:-m-6">
+    <div className="flex flex-col h-full overflow-hidden">
       {/* Top info bar */}
-      <div className="flex items-center gap-3 px-4 py-2.5 bg-bg-secondary border-b border-border flex-shrink-0">
+      <div className="flex items-center gap-2.5 px-3 py-1.5 bg-bg-secondary border-b border-gray-600/50 flex-shrink-0">
         <button
           onClick={() => navigate(-1)}
           className="p-1 text-text-muted hover:text-text-primary transition-colors duration-150"
@@ -152,13 +152,13 @@ export function ViewerPage() {
           <ArrowLeft className="w-4 h-4" />
         </button>
         <div className="w-px h-4 bg-border" />
-        <span className="text-sm text-text-primary font-medium truncate">{patientName}</span>
-        <span className="text-text-muted text-xs">|</span>
-        <span className="text-sm text-text-secondary truncate">{caseTitle}</span>
-        <span className="text-text-muted text-xs">|</span>
-        <span className="text-xs text-text-muted capitalize">{xray.xrayType}</span>
+        <span className="text-xs text-text-primary font-medium truncate">{patientName}</span>
+        <span className="text-text-muted text-[10px]">|</span>
+        <span className="text-xs text-text-secondary truncate">{caseTitle}</span>
+        <span className="text-text-muted text-[10px]">|</span>
+        <span className="text-[11px] text-text-muted capitalize">{xray.xrayType}</span>
         <span
-          className={cn('text-[10px] px-2 py-0.5 rounded-full font-medium capitalize ml-auto', statusColor)}
+          className={cn('text-[10px] px-1.5 py-0.5 rounded-full font-medium capitalize ml-auto', statusColor)}
         >
           {xray.status}
         </span>
@@ -167,15 +167,15 @@ export function ViewerPage() {
       {/* Main content area */}
       <div className="flex flex-1 min-h-0">
         {/* Left panel */}
-        <div className="hidden lg:block w-64 bg-bg-secondary border-r border-border flex-shrink-0">
+        <div className="hidden lg:block w-64 bg-bg-secondary border-r border-gray-600/50 flex-shrink-0">
           <LayerPanel />
         </div>
 
         {/* Canvas area */}
-        <div className="flex flex-col flex-1 min-w-0">
+        <div className="flex flex-col flex-1 min-w-0 min-h-0">
           <div
             ref={canvasContainerRef}
-            className="flex-1 bg-bg-primary overflow-hidden relative"
+            className="flex-1 min-h-0 bg-bg-primary overflow-hidden relative"
           >
             <ErrorBoundary>
               {canvasSize.width > 0 && canvasSize.height > 0 && (
@@ -187,11 +187,13 @@ export function ViewerPage() {
             </ErrorBoundary>
             {analyzing && <ScanningOverlay />}
           </div>
-          <ViewerControls />
+          <div className="flex-shrink-0">
+            <ViewerControls />
+          </div>
         </div>
 
-        {/* Right panel */}
-        <div className="hidden lg:block w-72 bg-bg-secondary border-l border-border flex-shrink-0">
+        {/* Right panel - scrollable */}
+        <div className="hidden lg:flex lg:flex-col w-72 bg-bg-secondary border-l border-gray-600/50 flex-shrink-0 min-h-0">
           <FindingsPanel />
         </div>
       </div>

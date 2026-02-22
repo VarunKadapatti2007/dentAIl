@@ -12,7 +12,7 @@ const avatarColors = [
   'bg-accent-amber/20 text-accent-amber',
   'bg-purple-500/20 text-purple-400',
   'bg-pink-500/20 text-pink-400',
-  'bg-emerald-500/20 text-emerald-400',
+  'bg-accent-teal/20 text-accent-teal',
 ];
 
 function getAvatarColor(name: string): string {
@@ -40,21 +40,21 @@ export function PatientCard({ patient }: PatientCardProps) {
   return (
     <button
       onClick={() => navigate(`/patients/${patient.id}`)}
-      className="w-full bg-bg-card border border-border rounded-xl p-4 hover:border-accent-teal/30 transition-colors duration-150 text-left group"
+      className="w-full bg-bg-card border border-gray-600/50 rounded-xl p-6 min-h-[120px] hover:border-accent-teal/30 transition-colors duration-150 text-left group"
     >
       <div className="flex items-start gap-3">
         <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${colorClass}`}>
-          <span className="text-sm font-semibold">{initials}</span>
+          <span className="text-sm font-bold">{initials}</span>
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-text-primary truncate">{patient.name}</h3>
+            <h3 className="text-sm font-bold text-text-primary truncate">{patient.name}</h3>
             <ChevronRight className="w-4 h-4 text-text-muted group-hover:text-accent-teal transition-colors duration-150 flex-shrink-0" />
           </div>
           <div className="flex items-center gap-2 mt-1">
-            <span className="text-xs text-text-secondary">{patient.age} yrs</span>
+            <span className="text-xs font-medium text-text-secondary">{patient.age} yrs</span>
             <span className="text-text-muted">·</span>
-            <span className="text-xs text-text-secondary capitalize">{patient.gender}</span>
+            <span className="text-xs font-medium text-text-secondary capitalize">{patient.gender}</span>
           </div>
           <p className="text-xs text-text-muted mt-2 truncate">{patient.phone}</p>
         </div>

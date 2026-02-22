@@ -19,7 +19,7 @@ const statusColors: Record<string, string> = {
   pending: 'bg-text-muted/20 text-text-muted',
   analyzed: 'bg-accent-blue/20 text-accent-blue',
   reviewed: 'bg-accent-teal/20 text-accent-teal',
-  exported: 'bg-emerald-500/20 text-emerald-400',
+  exported: 'bg-accent-teal/20 text-accent-teal',
 };
 
 const statusIcons: Record<string, React.ReactNode> = {
@@ -53,19 +53,19 @@ export function CaseDetailPage() {
   const patient = selectedCase.patient;
 
   return (
-    <div className="max-w-5xl mx-auto">
+    <div className="max-w-5xl mx-auto w-full">
       <button
         onClick={() => navigate('/cases')}
-        className="flex items-center gap-2 text-text-secondary hover:text-text-primary text-sm mb-6 transition-colors duration-150"
+        className="flex items-center gap-2 text-text-secondary hover:text-text-primary text-sm mb-8 transition-colors duration-150"
       >
         <ArrowLeft className="w-4 h-4" />
         Back to Cases
       </button>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 space-y-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="lg:col-span-2 space-y-8">
           {/* Case header */}
-          <div className="bg-bg-card border border-border rounded-xl p-6">
+          <div className="bg-bg-card border border-gray-600/50 rounded-xl p-8 min-h-[120px]">
             <div className="flex items-start justify-between mb-4">
               <div>
                 <h1 className="font-heading text-xl font-bold text-text-primary">{selectedCase.title}</h1>
@@ -83,7 +83,7 @@ export function CaseDetailPage() {
             </div>
 
             {selectedCase.notes && (
-              <div className="mt-4 pt-4 border-t border-border">
+              <div className="mt-4 pt-4 border-t border-gray-600/50">
                 <p className="text-xs text-text-muted mb-1">Notes</p>
                 <p className="text-sm text-text-secondary">{selectedCase.notes}</p>
               </div>
@@ -92,7 +92,7 @@ export function CaseDetailPage() {
 
           {/* Patient info */}
           {patient && (
-            <div className="bg-bg-card border border-border rounded-xl p-5">
+            <div className="bg-bg-card border border-gray-600/50 rounded-xl p-6 min-h-[140px]">
               <h3 className="text-sm font-semibold text-text-primary mb-3 flex items-center gap-2">
                 <User className="w-4 h-4 text-accent-teal" />
                 Patient Information
@@ -119,7 +119,7 @@ export function CaseDetailPage() {
           )}
 
           {/* X-rays section */}
-          <div className="bg-bg-card border border-border rounded-xl p-5">
+          <div className="bg-bg-card border border-gray-600/50 rounded-xl p-6 min-h-[140px]">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-sm font-semibold text-text-primary flex items-center gap-2">
                 <Image className="w-4 h-4 text-accent-teal" />
@@ -127,7 +127,7 @@ export function CaseDetailPage() {
               </h3>
               <button
                 onClick={() => setShowUpload(true)}
-                className="flex items-center gap-2 px-3 py-1.5 bg-accent-teal text-bg-primary text-xs font-medium rounded-lg hover:opacity-90 transition-opacity duration-150"
+                className="flex items-center justify-center gap-2 px-4 py-2 bg-accent-teal text-black text-xs font-bold rounded-xl hover:opacity-90 transition-opacity duration-150"
               >
                 <Upload className="w-3.5 h-3.5" />
                 Upload X-Ray
@@ -136,7 +136,7 @@ export function CaseDetailPage() {
 
             {caseXrays.length === 0 ? (
               <div
-                className="border border-border border-dashed rounded-lg p-8 text-center cursor-pointer hover:border-accent-teal/30 transition-colors duration-150"
+                className="border border-gray-600/50 border-dashed rounded-xl p-8 text-center cursor-pointer hover:border-accent-teal/30 transition-colors duration-150"
                 onClick={() => setShowUpload(true)}
               >
                 <Image className="w-8 h-8 text-text-muted mx-auto mb-2" />
@@ -149,7 +149,7 @@ export function CaseDetailPage() {
                   <button
                     key={xray.id}
                     onClick={() => navigate(`/viewer/${xray.id}`)}
-                    className="aspect-square bg-bg-secondary border border-border rounded-lg overflow-hidden cursor-pointer hover:border-accent-teal/30 transition-colors duration-150 relative group"
+                    className="aspect-square bg-bg-secondary border border-gray-600/50 rounded-xl overflow-hidden cursor-pointer hover:border-accent-teal/30 transition-colors duration-150 relative group"
                   >
                     <img
                       src={xray.imageUrl}
@@ -170,7 +170,7 @@ export function CaseDetailPage() {
 
         {/* Right: Timeline */}
         <div>
-          <div className="bg-bg-card border border-border rounded-xl p-5">
+          <div className="bg-bg-card border border-gray-600/50 rounded-xl p-6 min-h-[140px]">
             <h3 className="text-sm font-semibold text-text-primary mb-4 flex items-center gap-2">
               <Calendar className="w-4 h-4 text-accent-teal" />
               Timeline
@@ -226,7 +226,7 @@ function TimelineItem({ label, date, active }: { label: string; date: string; ac
         <div
           className={cn(
             'w-3 h-3 rounded-full border-2 mt-0.5',
-            active ? 'bg-accent-teal border-accent-teal' : 'border-border bg-bg-secondary'
+            active ? 'bg-accent-teal border-accent-teal' : 'border-gray-600/50 bg-bg-secondary'
           )}
         />
         <div className="w-px h-6 bg-border" />

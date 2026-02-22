@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { Link, useNavigate } from 'react-router-dom';
 import { LogIn, Mail, Lock, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
-import { BrandingPanel } from '../components/auth/BrandingPanel';
+import { AuthLayout } from '../components/auth/AuthLayout';
 import { toast } from '../components/ui/Toast';
 import { LoadingSpinner } from '../components/ui/LoadingSpinner';
 
@@ -64,68 +64,63 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-2 overflow-hidden">
-      <BrandingPanel />
-
-      <div className="flex items-center justify-center p-6 sm:p-8 overflow-y-auto">
+    <AuthLayout>
+      <div className="flex flex-1 items-center justify-center p-8 sm:p-10 overflow-y-auto">
         <div className="w-full max-w-sm">
-          {/* Mobile logo */}
-          <div className="lg:hidden text-center mb-8">
-            <h1 className="font-heading text-2xl font-bold text-text-primary">
+          <div className="text-center mb-8">
+            <h1 className="font-heading text-4xl font-bold text-white">
               Dental<span className="text-accent-teal">AI</span>
             </h1>
           </div>
 
-          <div className="mb-8">
-            <h2 className="font-heading text-2xl font-bold text-text-primary">Welcome back</h2>
-            <p className="text-text-secondary text-sm mt-1">Sign in to your account</p>
+          <div className="mb-8 text-center">
+            <h2 className="font-heading text-2xl font-bold text-white">Welcome back</h2>
+            <p className="text-white/70 text-sm mt-1 font-medium">Sign in to your account</p>
           </div>
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+          <form onSubmit={handleSubmit(onSubmit)}>
             {/* Email */}
-            <div>
-              <label className="block text-sm font-medium text-text-secondary mb-1.5">Email</label>
+            <div className="space-y-2 mb-6">
+              <label className="block text-sm font-bold text-white">Email</label>
               <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
+                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/50 pointer-events-none" />
                 <input
                   {...register('email')}
                   type="email"
                   placeholder="doctor@clinic.com"
-                  className="w-full pl-10 pr-4 py-2.5 bg-bg-card border border-border rounded-lg text-text-primary text-sm placeholder:text-text-muted focus:outline-none focus:border-accent-teal focus:ring-1 focus:ring-accent-teal/30 transition-colors duration-150"
+                  style={{ paddingLeft: '2.75rem' }}
+                  className="w-full pr-4 py-2.5 bg-white/5 border border-gray-500/50 rounded-xl text-white text-sm placeholder:text-white/40 focus:outline-none focus:border-gray-400/60 focus:ring-1 focus:ring-gray-400/30 transition-colors duration-150"
                 />
               </div>
-              {errors.email && (
-                <p className="text-accent-red text-xs mt-1">{errors.email.message}</p>
-              )}
+              {errors.email && <p className="text-accent-red text-xs mt-1">{errors.email.message}</p>}
             </div>
 
             {/* Password */}
-            <div>
-              <label className="block text-sm font-medium text-text-secondary mb-1.5">Password</label>
+            <div className="space-y-2 mb-6">
+              <label className="block text-sm font-bold text-white">Password</label>
               <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/50 pointer-events-none" />
                 <input
                   {...register('password')}
                   type={showPassword ? 'text' : 'password'}
                   placeholder="Enter your password"
-                  className="w-full pl-10 pr-10 py-2.5 bg-bg-card border border-border rounded-lg text-text-primary text-sm placeholder:text-text-muted focus:outline-none focus:border-accent-teal focus:ring-1 focus:ring-accent-teal/30 transition-colors duration-150"
+                  style={{ paddingLeft: '2.75rem' }}
+                  className="w-full pr-10 py-2.5 bg-white/5 border border-gray-500/50 rounded-xl text-white text-sm placeholder:text-white/40 focus:outline-none focus:border-gray-400/60 focus:ring-1 focus:ring-gray-400/30 transition-colors duration-150"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-secondary transition-colors duration-150"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-white/50 hover:text-white/80 transition-colors duration-150"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
-              {errors.password && (
-                <p className="text-accent-red text-xs mt-1">{errors.password.message}</p>
-              )}
+              {errors.password && <p className="text-accent-red text-xs mt-1">{errors.password.message}</p>}
             </div>
 
             {/* Forgot password */}
-            <div className="text-right">
+            <div className="text-right mb-6">
               <button
                 type="button"
                 onClick={handleForgotPassword}
@@ -140,7 +135,7 @@ export function LoginPage() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full flex items-center justify-center gap-2 py-2.5 bg-accent-teal text-bg-primary font-semibold text-sm rounded-lg hover:opacity-90 disabled:opacity-50 transition-opacity duration-150"
+              className="w-full flex items-center justify-center gap-2 py-2.5 bg-accent-teal text-black font-bold text-sm rounded-xl hover:opacity-90 disabled:opacity-50 transition-opacity duration-150"
             >
               {isSubmitting ? (
                 <LoadingSpinner size="sm" />
@@ -153,7 +148,7 @@ export function LoginPage() {
             </button>
           </form>
 
-          <p className="text-center text-sm text-text-secondary mt-6">
+          <p className="text-center text-sm text-white/70 mt-6">
             New here?{' '}
             <Link to="/register" className="text-accent-teal hover:underline font-medium">
               Create your account
@@ -161,6 +156,6 @@ export function LoginPage() {
           </p>
         </div>
       </div>
-    </div>
+    </AuthLayout>
   );
 }

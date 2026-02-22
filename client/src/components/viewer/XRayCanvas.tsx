@@ -6,6 +6,7 @@ import { BBoxLayer } from '../layers/BBoxLayer';
 import { LandmarkLayer } from '../layers/LandmarkLayer';
 import { CrowdingLayer } from '../layers/CrowdingLayer';
 import { HeatmapLayer } from '../layers/HeatmapLayer';
+import { NewToothDraftLayer } from '../layers/NewToothDraftLayer';
 
 interface XRayCanvasProps {
   containerWidth: number;
@@ -13,7 +14,8 @@ interface XRayCanvasProps {
 }
 
 export function XRayCanvas({ containerWidth, containerHeight }: XRayCanvasProps) {
-  const { xray, displaySettings, transform, setTransform, annotation, layers } = useViewerStore();
+  const { xray, displaySettings, transform, setTransform, annotation, layers, addToothMode, selectedToothId } = useViewerStore();
+  const isEditing = Boolean(selectedToothId || addToothMode);
   const [image, setImage] = useState<HTMLImageElement | null>(null);
   const stageRef = useRef<ReturnType<typeof Stage> | null>(null);
 
@@ -40,6 +42,7 @@ export function XRayCanvas({ containerWidth, containerHeight }: XRayCanvasProps)
   const handleWheel = useCallback(
     (e: Konva.KonvaEventObject<WheelEvent>) => {
       e.evt.preventDefault();
+      if (isEditing) return;
       const stage = e.target.getStage();
       if (!stage) return;
       const pointer = stage.getPointerPosition();
@@ -62,18 +65,19 @@ export function XRayCanvas({ containerWidth, containerHeight }: XRayCanvasProps)
         y: pointer.y - mousePointTo.y * newScale,
       });
     },
-    [transform, setTransform]
+    [transform, setTransform, isEditing]
   );
 
   const handleDragEnd = useCallback(
     (e: { target: { x: () => number; y: () => number } }) => {
+      if (isEditing) return;
       setTransform({
         ...transform,
         x: e.target.x(),
         y: e.target.y(),
       });
     },
-    [transform, setTransform]
+    [transform, setTransform, isEditing]
   );
 
   const filterStr = `brightness(${displaySettings.brightness}%) contrast(${displaySettings.contrast}%)`;
@@ -91,10 +95,16 @@ export function XRayCanvas({ containerWidth, containerHeight }: XRayCanvasProps)
         y={transform.y}
         scaleX={transform.scale}
         scaleY={transform.scale}
-        draggable
+        draggable={!isEditing}
         onWheel={handleWheel}
         onDragEnd={handleDragEnd}
-        style={{ cursor: 'grab' }}
+        style={{
+          cursor: isEditing
+            ? addToothMode
+              ? 'crosshair'
+              : 'default'
+            : 'grab',
+        }}
       >
         {/* Base image layer */}
         <Layer>
@@ -131,6 +141,11 @@ export function XRayCanvas({ containerWidth, containerHeight }: XRayCanvasProps)
               </Layer>
             )}
           </>
+        )}
+        {addToothMode && (
+          <Layer>
+            <NewToothDraftLayer />
+          </Layer>
         )}
       </Stage>
     </div>

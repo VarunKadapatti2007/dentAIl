@@ -148,9 +148,9 @@ export function XRayUpload({ open, onOpenChange, caseId, patientId }: XRayUpload
     <Dialog.Root open={open} onOpenChange={handleClose}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 bg-black/60 z-40" />
-        <Dialog.Content className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-bg-secondary border border-border rounded-xl w-full max-w-lg p-6 z-50 focus:outline-none" aria-describedby={undefined}>
+        <Dialog.Content className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-bg-secondary border border-gray-600/50 rounded-xl w-full max-w-xl p-8 z-50 focus:outline-none" aria-describedby={undefined}>
           <div className="flex items-center justify-between mb-6">
-            <Dialog.Title className="font-heading text-lg font-bold text-text-primary">
+            <Dialog.Title className="font-heading text-lg font-bold text-text-primary text-center">
               Upload X-Ray
             </Dialog.Title>
             <Dialog.Close
@@ -173,7 +173,7 @@ export function XRayUpload({ open, onOpenChange, caseId, patientId }: XRayUpload
                 'border-2 border-dashed rounded-xl p-10 flex flex-col items-center justify-center text-center cursor-pointer transition-colors duration-150',
                 dragActive
                   ? 'border-accent-teal bg-accent-teal/5'
-                  : 'border-border hover:border-text-muted'
+                  : 'border-gray-600/50 hover:border-text-muted'
               )}
             >
               <Upload
@@ -182,10 +182,10 @@ export function XRayUpload({ open, onOpenChange, caseId, patientId }: XRayUpload
                   dragActive ? 'text-accent-teal' : 'text-text-muted'
                 )}
               />
-              <p className="text-text-primary text-sm font-medium mb-1">
+              <p className="text-text-primary text-sm font-bold mb-1 text-center">
                 Drop X-ray here or click to browse
               </p>
-              <p className="text-text-muted text-xs">
+              <p className="text-text-muted text-xs font-medium text-center">
                 PNG, JPG, JPEG up to 20MB
               </p>
               <input
@@ -199,7 +199,7 @@ export function XRayUpload({ open, onOpenChange, caseId, patientId }: XRayUpload
           ) : (
             // Preview
             <div className="space-y-4">
-              <div className="relative rounded-xl overflow-hidden bg-bg-primary border border-border">
+              <div className="relative rounded-xl overflow-hidden bg-bg-primary border border-gray-600/50">
                 <img
                   src={preview || ''}
                   alt="X-ray preview"
@@ -232,7 +232,7 @@ export function XRayUpload({ open, onOpenChange, caseId, patientId }: XRayUpload
                 <select
                   value={xrayType}
                   onChange={(e) => setXrayType(e.target.value as XRayType)}
-                  className="w-full px-3 py-2.5 bg-bg-card border border-border rounded-lg text-text-primary text-sm focus:outline-none focus:border-accent-teal focus:ring-1 focus:ring-accent-teal/30 transition-colors duration-150 appearance-none"
+                  className="w-full px-3 py-2.5 bg-bg-card border border-gray-600/50 rounded-xl text-text-primary text-sm focus:outline-none focus:border-accent-teal focus:ring-1 focus:ring-accent-teal/30 transition-colors duration-150 appearance-none"
                 >
                   <option value="panoramic" className="bg-bg-card">Panoramic</option>
                   <option value="periapical" className="bg-bg-card">Periapical</option>
@@ -244,7 +244,7 @@ export function XRayUpload({ open, onOpenChange, caseId, patientId }: XRayUpload
           )}
 
           {error && (
-            <div className="flex items-center gap-2 mt-4 p-3 bg-accent-red/10 border border-accent-red/20 rounded-lg">
+            <div className="flex items-center gap-2 mt-4 p-3 bg-accent-red/10 border border-accent-red/20 rounded-xl">
               <AlertCircle className="w-4 h-4 text-accent-red flex-shrink-0" />
               <p className="text-accent-red text-xs">{error}</p>
             </div>
@@ -271,13 +271,13 @@ export function XRayUpload({ open, onOpenChange, caseId, patientId }: XRayUpload
             <div className="flex gap-3 mt-6">
               <button
                 onClick={cleanup}
-                className="flex-1 py-2.5 border border-border text-text-secondary rounded-lg text-sm font-medium hover:bg-bg-card transition-colors duration-150"
+                className="flex-1 py-2.5 border border-gray-600/50 text-text-secondary rounded-xl text-sm font-medium hover:bg-bg-card transition-colors duration-150"
               >
                 Cancel
               </button>
               <button
                 onClick={handleUpload}
-                className="flex-1 flex items-center justify-center gap-2 py-2.5 bg-accent-teal text-bg-primary font-semibold text-sm rounded-lg hover:opacity-90 transition-opacity duration-150"
+                className="flex-1 flex items-center justify-center gap-2 py-3 bg-accent-teal text-black font-bold text-sm rounded-xl hover:opacity-90 transition-opacity duration-150"
               >
                 <Upload className="w-4 h-4" />
                 Upload & Open Viewer

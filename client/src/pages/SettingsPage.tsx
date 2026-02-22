@@ -110,25 +110,25 @@ export function SettingsPage() {
   };
 
   const inputClass =
-    'w-full px-3 py-2 bg-bg-secondary border border-border rounded-lg text-text-primary text-sm placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-accent-teal/50';
+    'w-full px-3 py-2 bg-bg-secondary border border-gray-600/50 rounded-xl text-text-primary text-sm placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-accent-teal/50';
   const labelClass = 'block text-xs font-medium text-text-secondary mb-1.5';
 
   return (
     <div className="max-w-2xl mx-auto">
-      <div className="mb-8">
+      <div className="mb-8 text-center">
         <h1 className="font-heading text-2xl font-bold text-text-primary">Settings</h1>
-        <p className="text-text-secondary text-sm mt-1">Manage your account and preferences</p>
+        <p className="text-text-secondary text-sm mt-1 font-medium">Manage your account and preferences</p>
       </div>
 
-      <div className="space-y-8">
+      <div className="space-y-10">
         {/* Profile Section */}
-        <section className="bg-bg-card border border-border rounded-xl p-6">
+        <section className="bg-bg-card border border-gray-600/50 rounded-xl p-8 min-h-[200px]">
           <div className="flex items-center gap-2 mb-6">
-            <div className="w-10 h-10 rounded-lg bg-accent-teal/20 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-accent-teal/20 flex items-center justify-center">
               <User className="w-5 h-5 text-accent-teal" />
             </div>
             <div>
-              <h2 className="font-heading text-lg font-semibold text-text-primary">Profile</h2>
+              <h2 className="font-heading text-lg font-bold text-text-primary">Profile</h2>
               <p className="text-xs text-text-muted">Update your professional information</p>
             </div>
           </div>
@@ -189,7 +189,7 @@ export function SettingsPage() {
 
             <div>
               <label className={labelClass}>Email</label>
-              <div className="flex items-center gap-2 px-3 py-2 bg-bg-secondary border border-border rounded-lg text-text-muted text-sm">
+              <div className="flex items-center gap-2 px-3 py-2 bg-bg-secondary border border-gray-600/50 rounded-xl text-text-muted text-sm">
                 <Mail className="w-4 h-4 flex-shrink-0" />
                 <span>{doctorProfile?.email || '—'}</span>
               </div>
@@ -201,7 +201,7 @@ export function SettingsPage() {
             <button
               type="submit"
               disabled={savingProfile || !profileDirty}
-              className="flex items-center justify-center gap-2 px-4 py-2 bg-accent-teal text-bg-primary text-sm font-semibold rounded-lg hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-opacity"
+              className="flex items-center justify-center gap-2 px-5 py-3 bg-accent-teal text-black text-sm font-bold rounded-xl hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-opacity"
             >
               {savingProfile ? (
                 <>
@@ -216,13 +216,13 @@ export function SettingsPage() {
         </section>
 
         {/* Change Password Section */}
-        <section className="bg-bg-card border border-border rounded-xl p-6">
+        <section className="bg-bg-card border border-gray-600/50 rounded-xl p-8 min-h-[200px]">
           <div className="flex items-center gap-2 mb-6">
-            <div className="w-10 h-10 rounded-lg bg-accent-amber/20 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-accent-amber/20 flex items-center justify-center">
               <Key className="w-5 h-5 text-accent-amber" />
             </div>
             <div>
-              <h2 className="font-heading text-lg font-semibold text-text-primary">
+              <h2 className="font-heading text-lg font-bold text-text-primary">
                 Change Password
               </h2>
               <p className="text-xs text-text-muted">Update your account password</p>
@@ -305,7 +305,7 @@ export function SettingsPage() {
             <button
               type="submit"
               disabled={changingPassword}
-              className="flex items-center justify-center gap-2 px-4 py-2 border border-accent-teal/60 text-accent-teal text-sm font-semibold rounded-lg hover:bg-accent-teal/10 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              className="flex items-center justify-center gap-2 px-4 py-2 border border-accent-teal/60 text-accent-teal text-sm font-bold rounded-xl hover:bg-accent-teal/10 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               {changingPassword ? (
                 <>
@@ -320,24 +320,24 @@ export function SettingsPage() {
         </section>
 
         {/* Account Info */}
-        <section className="bg-bg-card border border-border rounded-xl p-6">
+        <section className="bg-bg-card border border-gray-600/50 rounded-xl p-6">
           <div className="flex items-center gap-2 mb-4">
-            <div className="w-10 h-10 rounded-lg bg-bg-secondary flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-bg-secondary flex items-center justify-center">
               <Settings className="w-5 h-5 text-text-muted" />
             </div>
             <div>
-              <h2 className="font-heading text-lg font-semibold text-text-primary">Account</h2>
+              <h2 className="font-heading text-lg font-bold text-text-primary">Account</h2>
               <p className="text-xs text-text-muted">Your DentalAI account details</p>
             </div>
           </div>
           <div className="space-y-2 text-sm">
-            <div className="flex justify-between py-2 border-b border-border">
+            <div className="flex justify-between py-2 border-b border-gray-600/50">
               <span className="text-text-muted">Account ID</span>
               <span className="text-text-primary font-mono text-xs truncate max-w-[200px]">
                 {doctorProfile?.uid || '—'}
               </span>
             </div>
-            <div className="flex justify-between py-2 border-b border-border">
+            <div className="flex justify-between py-2 border-b border-gray-600/50">
               <span className="text-text-muted">Email</span>
               <span className="text-text-primary truncate max-w-[200px]">
                 {doctorProfile?.email || '—'}

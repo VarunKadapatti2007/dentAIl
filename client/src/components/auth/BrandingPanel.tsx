@@ -30,10 +30,10 @@ export function BrandingPanel() {
 
       {/* Branding text */}
       <div className="mt-12 text-center">
-        <h1 className="font-heading text-3xl font-bold text-text-primary">
+        <h1 className="font-heading text-3xl font-bold text-text-primary text-center">
           Dental<span className="text-accent-teal">AI</span>
         </h1>
-        <p className="text-text-secondary text-sm mt-2 max-w-xs">
+        <p className="text-text-secondary text-sm mt-2 max-w-xs font-medium text-center">
           AI-powered dental X-ray analysis.
           Detect, segment, and annotate with precision.
         </p>
@@ -44,7 +44,7 @@ export function BrandingPanel() {
         <div
           className="w-full h-full"
           style={{
-            backgroundImage: 'radial-gradient(circle, #00D4AA 1px, transparent 1px)',
+            backgroundImage: 'radial-gradient(circle, #CCFF00 1px, transparent 1px)',
             backgroundSize: '24px 24px',
           }}
         />

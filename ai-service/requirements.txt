@@ -4,10 +4,15 @@
 #
 # Pillow: Use version with pre-built wheels for your Python (3.9-3.14).
 # If install fails, ensure 64-bit Python. 32-bit has no Pillow wheels.
+#
+# YOLO/real inference: torch and ultralytics are required. If install fails with
+# --only-binary :all:, install torch first: pip install torch then pip install -r requirements.txt
 fastapi==0.115.12
 uvicorn==0.34.3
 python-multipart==0.0.20
 pillow>=11.3.0
 numpy>=1.26.0
 python-dotenv==1.1.0
+torch>=2.0.0
 ultralytics>=8.4.14
+requests>=2.28.0

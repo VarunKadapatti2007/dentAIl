@@ -37,7 +37,7 @@ const statusColors: Record<string, string> = {
   pending: 'bg-text-muted/20 text-text-muted',
   analyzed: 'bg-accent-blue/20 text-accent-blue',
   reviewed: 'bg-accent-teal/20 text-accent-teal',
-  exported: 'bg-emerald-500/20 text-emerald-400',
+  exported: 'bg-accent-teal/20 text-accent-teal',
 };
 
 export function PatientDetailPage() {
@@ -122,21 +122,21 @@ export function PatientDetailPage() {
   const patientCases = cases.filter((c) => c.patientId === id);
 
   return (
-    <div className="max-w-4xl mx-auto">
+    <div className="max-w-4xl mx-auto w-full">
       {/* Back button */}
       <button
         onClick={() => navigate('/patients')}
-        className="flex items-center gap-2 text-text-secondary hover:text-text-primary text-sm mb-6 transition-colors duration-150"
+        className="flex items-center gap-2 text-text-secondary hover:text-text-primary text-sm mb-8 transition-colors duration-150"
       >
         <ArrowLeft className="w-4 h-4" />
         Back to Patients
       </button>
 
       {/* Patient Info Card */}
-      <div className="bg-bg-card border border-border rounded-xl p-6 mb-6">
-        <div className="flex items-start justify-between mb-4">
+      <div className="bg-bg-card border border-gray-600/50 rounded-xl p-8 mb-8 min-h-[180px]">
+        <div className="flex items-start justify-between mb-6">
           <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-full bg-accent-teal/20 flex items-center justify-center">
+            <div className="w-14 h-14 rounded-xl bg-accent-teal/20 flex items-center justify-center">
               <User className="w-6 h-6 text-accent-teal" />
             </div>
             <div>
@@ -144,7 +144,7 @@ export function PatientDetailPage() {
                 <input
                   value={editData.name}
                   onChange={(e) => setEditData({ ...editData, name: e.target.value })}
-                  className="bg-bg-secondary border border-border rounded px-2 py-1 text-text-primary text-lg font-heading font-bold focus:outline-none focus:border-accent-teal"
+                  className="bg-bg-secondary border border-gray-600/50 rounded-xl px-2 py-1 text-text-primary text-lg font-heading font-bold focus:outline-none focus:border-accent-teal"
                 />
               ) : (
                 <h2 className="font-heading text-xl font-bold text-text-primary">{selectedPatient.name}</h2>
@@ -205,7 +205,7 @@ export function PatientDetailPage() {
               <input
                 value={editData.phone}
                 onChange={(e) => setEditData({ ...editData, phone: e.target.value })}
-                className="bg-bg-secondary border border-border rounded px-2 py-0.5 text-text-primary text-sm focus:outline-none focus:border-accent-teal flex-1"
+                className="bg-bg-secondary border border-gray-600/50 rounded-xl px-2 py-0.5 text-text-primary text-sm focus:outline-none focus:border-accent-teal flex-1"
               />
             ) : (
               <span className="text-text-primary">{selectedPatient.phone}</span>
@@ -218,7 +218,7 @@ export function PatientDetailPage() {
                 <input
                   value={editData.email}
                   onChange={(e) => setEditData({ ...editData, email: e.target.value })}
-                  className="bg-bg-secondary border border-border rounded px-2 py-0.5 text-text-primary text-sm focus:outline-none focus:border-accent-teal flex-1"
+                  className="bg-bg-secondary border border-gray-600/50 rounded-xl px-2 py-0.5 text-text-primary text-sm focus:outline-none focus:border-accent-teal flex-1"
                 />
               ) : (
                 <span className="text-text-primary">{selectedPatient.email}</span>
@@ -228,14 +228,14 @@ export function PatientDetailPage() {
         </div>
 
         {(selectedPatient.medicalHistory || editing) && (
-          <div className="mt-4 pt-4 border-t border-border">
+          <div className="mt-4 pt-4 border-t border-gray-600/50">
             <p className="text-xs text-text-muted mb-1">Medical History</p>
             {editing ? (
               <textarea
                 value={editData.medicalHistory}
                 onChange={(e) => setEditData({ ...editData, medicalHistory: e.target.value })}
                 rows={2}
-                className="w-full bg-bg-secondary border border-border rounded px-2 py-1 text-text-primary text-sm focus:outline-none focus:border-accent-teal resize-none"
+                className="w-full bg-bg-secondary border border-gray-600/50 rounded-xl px-2 py-1 text-text-primary text-sm focus:outline-none focus:border-accent-teal resize-none"
               />
             ) : (
               <p className="text-text-secondary text-sm">{selectedPatient.medicalHistory}</p>
@@ -245,7 +245,7 @@ export function PatientDetailPage() {
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-1 border-b border-border mb-6">
+      <div className="flex items-center gap-2 border-b border-gray-600/50 mb-8">
         <button
           onClick={() => setActiveTab('cases')}
           className={cn(
@@ -276,7 +276,7 @@ export function PatientDetailPage() {
           <div className="flex justify-end mb-4">
             <button
               onClick={() => setShowCaseModal(true)}
-              className="flex items-center gap-2 px-4 py-2 bg-accent-teal text-bg-primary font-semibold text-sm rounded-lg hover:opacity-90 transition-opacity duration-150"
+              className="flex items-center justify-center gap-2 px-5 py-3 bg-accent-teal text-black font-bold text-sm rounded-xl hover:opacity-90 transition-opacity duration-150"
             >
               <FolderPlus className="w-4 h-4" />
               New Case
@@ -284,17 +284,17 @@ export function PatientDetailPage() {
           </div>
 
           {patientCases.length === 0 ? (
-            <div className="bg-bg-card border border-border border-dashed rounded-xl p-8 flex flex-col items-center justify-center text-center">
+            <div className="bg-bg-card border border-gray-600/50 border-dashed rounded-xl p-10 flex flex-col items-center justify-center text-center min-h-[180px]">
               <FolderOpen className="w-10 h-10 text-text-muted mb-3" />
               <p className="text-text-secondary text-sm">No cases yet for this patient</p>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-4">
               {patientCases.map((c) => (
                 <button
                   key={c.id}
                   onClick={() => navigate(`/cases/${c.id}`)}
-                  className="w-full bg-bg-card border border-border rounded-xl p-4 hover:border-accent-teal/30 transition-colors duration-150 text-left flex items-center justify-between"
+                  className="w-full bg-bg-card border border-gray-600/50 rounded-xl p-6 min-h-[80px] hover:border-accent-teal/30 transition-colors duration-150 text-left flex items-center justify-between"
                 >
                   <div>
                     <h4 className="text-sm font-semibold text-text-primary">{c.title}</h4>
@@ -322,7 +322,7 @@ export function PatientDetailPage() {
               <LoadingSpinner size="lg" />
             </div>
           ) : patientXrays.length === 0 ? (
-            <div className="bg-bg-card border border-border border-dashed rounded-xl p-8 flex flex-col items-center justify-center text-center">
+            <div className="bg-bg-card border border-gray-600/50 border-dashed rounded-xl p-10 flex flex-col items-center justify-center text-center min-h-[180px]">
               <Image className="w-10 h-10 text-text-muted mb-3" />
               <p className="text-text-secondary text-sm">No X-rays for this patient yet</p>
               <p className="text-text-muted text-xs mt-1">
@@ -336,12 +336,12 @@ export function PatientDetailPage() {
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-6">
               {patientXrays.map((xr) => (
                 <button
                   key={xr.id}
                   onClick={() => navigate(`/viewer/${xr.id}`)}
-                  className="bg-bg-card border border-border rounded-xl overflow-hidden hover:border-accent-teal/50 transition-colors duration-150 text-left group"
+                  className="bg-bg-card border border-gray-600/50 rounded-xl overflow-hidden hover:border-accent-teal/50 transition-colors duration-150 text-left group"
                 >
                   <div className="aspect-[4/3] bg-bg-secondary relative overflow-hidden">
                     <img
