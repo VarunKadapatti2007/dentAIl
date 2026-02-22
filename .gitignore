@@ -1,0 +1,10 @@
+node_modules
+dist
+.env
+.env.local
+*.log
+.DS_Store
+
+# Firebase credentials (never commit)
+server/service-account.json
+**/service-account*.json

@@ -1,0 +1,13 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Doctors: users can read/write their own profile (for registration fallback)
+    match /doctors/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+    // All other data is accessed via the server API (Firebase Admin SDK)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

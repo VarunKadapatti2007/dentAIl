@@ -1,0 +1,12 @@
+# IMPORTANT (Windows): Use --only-binary to avoid Pillow build-from-source failures.
+# Run: pip install --only-binary :all: -r requirements.txt
+# Or: npm run install:ai
+#
+# Pillow: Use version with pre-built wheels for your Python (3.9-3.14).
+# If install fails, ensure 64-bit Python. 32-bit has no Pillow wheels.
+fastapi==0.115.12
+uvicorn==0.34.3
+python-multipart==0.0.20
+pillow>=11.3.0
+numpy>=1.26.0
+python-dotenv==1.1.0
