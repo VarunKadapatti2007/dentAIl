@@ -4,6 +4,13 @@ import axios from 'axios';
 import FormData from 'form-data';
 import PDFDocument from 'pdfkit';
 import { firestore, storageBucket } from '../services/firebase';
+import {
+  isLocalImagePath,
+  localUploadUrl,
+  readLocalUpload,
+  saveLocalUpload,
+  useLocalStorage,
+} from '../services/localStorage';
 import { AuthenticatedRequest } from '../types';
 import admin from 'firebase-admin';
 
@@ -54,21 +61,32 @@ router.post(
         return;
       }
 
-      // Upload to Firebase Storage
+      // Upload image (local dev storage or Firebase Storage)
       const timestamp = Date.now();
       const safeName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
       const storagePath = `xrays/${doctorId}/${caseId}/${timestamp}_${safeName}`;
-      const fileRef = storageBucket.file(storagePath);
 
-      await fileRef.save(file.buffer, {
-        metadata: {
-          contentType: file.mimetype,
-        },
-      });
+      let imageUrl: string;
+      let imagePath: string;
 
-      // Make file publicly readable and get URL
-      await fileRef.makePublic();
-      const imageUrl = `https://storage.googleapis.com/${storageBucket.name}/${storagePath}`;
+      if (useLocalStorage()) {
+        await saveLocalUpload(storagePath, file.buffer);
+        imagePath = `local:${storagePath}`;
+        imageUrl = localUploadUrl(storagePath);
+      } else {
+        const fileRef = storageBucket.file(storagePath);
+
+        await fileRef.save(file.buffer, {
+          metadata: {
+            contentType: file.mimetype,
+          },
+        });
+
+        // Make file publicly readable and get URL
+        await fileRef.makePublic();
+        imageUrl = `https://storage.googleapis.com/${storageBucket.name}/${storagePath}`;
+        imagePath = storagePath;
+      }
 
       // Get image dimensions (basic approach — store from client or use sharp)
       const width = parseInt(req.body.width) || 0;
@@ -82,7 +100,7 @@ router.post(
         patientId,
         doctorId,
         imageUrl,
-        imagePath: storagePath,
+        imagePath,
         xrayType: xrayType || 'panoramic',
         width,
         height,
@@ -222,10 +240,12 @@ router.post('/:id/analyze', async (req: AuthenticatedRequest, res: Response): Pr
     // Update status to processing
     await firestore.collection('xrays').doc(id).update({ status: 'processing' });
 
-    // Get image bytes: try Storage first, fallback to imageUrl
+    // Get image bytes: local file, Firebase Storage, or public URL fallback
     let imageBuffer: Buffer;
     try {
-      if (xray.imagePath) {
+      if (isLocalImagePath(xray.imagePath)) {
+        imageBuffer = await readLocalUpload(xray.imagePath);
+      } else if (xray.imagePath) {
         const file = storageBucket.file(xray.imagePath);
         const [buf] = await file.download();
         imageBuffer = buf;

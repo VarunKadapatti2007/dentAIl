@@ -6,12 +6,12 @@
     "dev": "concurrently -n client,server,ai -c cyan,yellow,magenta \"npm run dev:client\" \"npm run dev:server\" \"npm run dev:ai\"",
     "dev:client": "cd client && npm run dev",
     "dev:server": "cd server && npm run dev",
-    "dev:ai": "cd ai-service && python3 -m uvicorn main:app --reload --host 0.0.0.0 --port 8000",
+    "dev:ai": "cd ai-service && arch -arm64 .venv/bin/python -m uvicorn main:app --reload --host 0.0.0.0 --port 8001",
     "build": "concurrently \"npm run build:client\" \"npm run build:server\"",
     "build:client": "cd client && npm run build",
     "build:server": "cd server && npm run build",
     "install:all": "cd client && npm install && cd ../server && npm install && cd .. && npm run install:ai",
-    "install:ai": "cd ai-service && python3 -m pip install --upgrade pip && python3 -m pip install --only-binary :all: -r requirements.txt",
+    "install:ai": "cd ai-service && /Library/Frameworks/Python.framework/Versions/3.11/bin/python3 -m venv .venv && .venv/bin/pip install --upgrade pip && .venv/bin/pip install -r requirements.txt \"numpy<2\"",
     "typecheck": "concurrently \"cd client && npx tsc --noEmit\" \"cd server && npx tsc --noEmit\""
   },
   "devDependencies": {

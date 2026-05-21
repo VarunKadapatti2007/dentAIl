@@ -1,7 +1,9 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import path from 'path';
 import { verifyFirebaseToken } from './middleware/auth';
+import { useLocalStorage } from './services/localStorage';
 import patientRoutes from './routes/patients';
 import caseRoutes from './routes/cases';
 import xrayRoutes from './routes/xrays';
@@ -20,6 +22,11 @@ app.use(cors({
   credentials: true,
 }));
 app.use(express.json());
+
+if (useLocalStorage()) {
+  app.use('/uploads', express.static(path.resolve(process.cwd(), 'uploads')));
+  console.log('Local file storage enabled at /uploads');
+}
 
 // Health check
 app.get('/health', (_req, res) => {

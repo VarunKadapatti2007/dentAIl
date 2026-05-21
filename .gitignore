@@ -12,10 +12,13 @@ server/service-account.json
 # Python cache
 __pycache__/
 *.py[cod]
+.venv/
+**/.venv/
 
 # Local scratch / temp
 .tmp_test/
 *.tmp
+server/uploads/
 
 # Model weights and exports (keep out of git)
 *.pt
